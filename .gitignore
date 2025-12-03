@@ -1,0 +1,11 @@
+# --- Fichiers de compilation C ---
+*.o
+*.out
+*.a
+
+# --- Exécutables générés par le code ---
+main_fork
+producteur
+consommateur
+main_thread
+communicant_prog
