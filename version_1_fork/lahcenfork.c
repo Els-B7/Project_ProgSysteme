@@ -7,13 +7,14 @@
 #include <unistd.h>
 #include <signal.h>
 #include <semaphore.h>
-#define _GNU_SOURCE //
-#include <sys/mman.h> //pour PROT_READ,...
+#include <sys/mman.h> //pour PROT_READ, PROT_WRITE,...
+#define N 5 //le nombre de message de la file, qu'on va utiliser dans le tableau
 
 
 
 typedef struct {
-    char messages[128]; //on se restreint à un tableau de 128 caracteres
+    char messages[N][128]; //on se restreint à un tableau de 128 caracteres par mot et N=5 pour le nombre de "compartiments" 
+                           //C'est à dire qu'on a l'espace pour 5 mots de 128 caracteres max pour la file.
     int in; //indice ou le producteur va écrire
     int out; //indicé ou le consommateur va lire
     //Nos 2 sémaphores s1 et s2:
@@ -28,13 +29,17 @@ typedef struct {
 
 int main(){
 
-    //On utilise mmap pour avoir une zone mémoire partagée entre le process fils et le pere
+    //On utilise mmap pour avoir une zone mémoire partagée anonyme entre le processus fils et le pere
     info_partagee *mp = mmap(NULL, sizeof(info_partagee),PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); //"mp" pour "memoire partagée", plus facile à retenir
 
     //On initialise ensuite les indices à 0 pour commencer à se déplacer depuis le début du tableau
     mp->in=0;
     mp->out=0;
 
+    //On initialise ensuite les sémaphores avec la fonction sem_init
+    sem_init(&mp->s1, 1, N); //On initialise s1 à N car les 5 emplacement de la file sont vides 
+    sem_init(&mp->s2, 1, 0); //On initialise après s2 à 0 car la file est vide au départ (0 place pleine)
+    
 
                             
 
