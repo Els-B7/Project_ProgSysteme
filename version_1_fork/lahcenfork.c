@@ -8,18 +8,18 @@
 #include <signal.h>
 #include <semaphore.h>
 #include <sys/mman.h> //pour PROT_READ, PROT_WRITE,...
-#define N 5 //le nombre de message de la file, qu'on va utiliser dans le tableau
+#define N 5 //le nombre de message de la file, qu'on va utiliser dans le tableau, 5 c'est arbitraire on aurait pu mettre 10
 
 
-
+//Structure qui va définir l'info partagée par le producteur au consommateur
 typedef struct {
     char messages[N][128]; //on se restreint à un tableau de 128 caracteres par mot et N=5 pour le nombre de "compartiments" 
                            //C'est à dire qu'on a l'espace pour 5 mots de 128 caracteres max pour la file.
     int in; //indice ou le producteur va écrire
     int out; //indicé ou le consommateur va lire
     //Nos 2 sémaphores s1 et s2:
-    sem_t s1;
-    sem_t s2;
+    sem_t s1; //Semaphore pour les emplacements vides
+    sem_t s2; //Semaphore pour les emplacements pleins
 }info_partagee;
 
 //Maintenant on va se baser sur l'explication proposée dans le cours
@@ -39,9 +39,12 @@ int main(){
     //On initialise ensuite les sémaphores avec la fonction sem_init
     sem_init(&mp->s1, 1, N); //On initialise s1 à N car les 5 emplacement de la file sont vides 
     sem_init(&mp->s2, 1, 0); //On initialise après s2 à 0 car la file est vide au départ (0 place pleine)
-    
 
-                            
+    if (fork()==0){ //Process fils (le producteur)
+        
+
+    }
+
 
 
 
