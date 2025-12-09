@@ -3,6 +3,10 @@
 // Exemple du Slide 96 (partie else qui rejoint).
 
 int main() {
+    // Donne le temps au producteur de tout créer
+    printf("[Consommateur] Tentative de connexion dans 1 seconde...\n");
+    sleep(1);
+    
     // Ouverture de la Mémoire Partagée (shm_open)
     // Slide 96 : On n'utilise PAS O_CREAT ici, juste O_RDWR
 
@@ -24,6 +28,11 @@ int main() {
     sem_t *sem_vide = sem_open(SEM_VIDE, 0);
     sem_t *sem_plein = sem_open(SEM_PLEIN, 0);
     sem_t *sem_mutex = sem_open(SEM_MUTEX, 0);
+
+    if (sem_vide == SEM_FAILED || sem_plein == SEM_FAILED || sem_mutex == SEM_FAILED) {
+        perror("Erreur sem_open (Lance le producteur d'abord !)");
+        exit(1);
+    }
 
     printf("[Consommateur] Connecté. Je commence à lire.\n");
 

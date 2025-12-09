@@ -39,8 +39,23 @@ int main() {
     // Création des Sémaphores (sem_open)
     // Slide 129 : Utilise O_CREAT avec les valeurs initiales (N, 0, 1)
     sem_t *sem_vide = sem_open(SEM_VIDE, O_CREAT, 0644, N);
-    sem_t *sem_plein = sem_open(SEM_PLEIN, O_CREAT, 0644, N);
-    sem_t *sem_mutex = sem_open(SEM_MUTEX, O_CREAT, 0644, N);
+    if (sem_vide == SEM_FAILED) { 
+        perror("Erreur sem_open SEM_VIDE"); 
+        exit(1); 
+    }
+
+    /* Le sémaphore 'plein' doit démarrer à 0 (aucune case remplie) */
+    sem_t *sem_plein = sem_open(SEM_PLEIN, O_CREAT, 0644, 0);
+    if (sem_plein == SEM_FAILED) { 
+        perror("Erreur sem_open SEM_PLEIN"); 
+        exit(1); 
+    }
+
+    sem_t *sem_mutex = sem_open(SEM_MUTEX, O_CREAT, 0644, 1);
+    if (sem_mutex == SEM_FAILED) { 
+        perror("Erreur sem_open SEM_MUTEX"); 
+        exit(1); 
+    }
 
     printf("[Producteur] Prêt. Je commence à produire.\n");
     srand(time(NULL) ^ getpid());
@@ -49,8 +64,7 @@ int main() {
     // Meme logique que la v1 (main_fork.c), pour le producteur
     // P(vide), P(mutex), écriture, V(mutex), V(plein)
 
-    while (1) { // Boucle sans condition d'arrêt (modélise le comportement attendu 
-                    //d'un processus système)
+    while (1) { // Boucle sans condition d'arrêt (modélise le comportement attendu d'un processus système)
         sleep(1);
         int val = rand() % 100; // Produit un entier aléatoire
             
