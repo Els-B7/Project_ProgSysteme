@@ -1,4 +1,5 @@
 # ProgSysteme
 
-Pour lancer la version_2_separe, compiler avec make puis lancer producteur.c et ensuite consommateur.c
-Si on stop producteur.c le consommateur s'arrete a la derniere production
+version 1: make puis ./main_fork
+version 2: make puis ./producteur & ./consommateur
+version 3: make puis ./main_thread
