@@ -78,7 +78,7 @@ int main() {
         exit(1);
     }
 
-    // ================= DANS LE PROCESSUS FILS (PRODUCTEUR) =================
+    // DANS LE PROCESSUS FILS (PRODUCTEUR)
 
     if (pid == 0) {
         // Le fils devient le producteur
@@ -113,7 +113,7 @@ int main() {
         exit(0); // Normalement jamais atteint
     } 
 
-    // ================= DANS LE PROCESSUS PÈRE (CONSOMMATEUR/NETTOYEUR) =================
+    // DANS LE PROCESSUS PÈRE (CONSOMMATEUR/NETTOYEUR)
 
     else {
         // Le Père devient le Consommateur
