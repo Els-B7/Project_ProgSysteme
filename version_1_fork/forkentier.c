@@ -63,7 +63,7 @@ int main(){
         exit(0); //Le fils s'arrete ici
 
     }
-    else{
+    else{ //Process pere (le consommateur)
         for(int i=0;i<20;i++){
             sem_wait(&mp->s2);
 
