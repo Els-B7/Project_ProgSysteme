@@ -52,7 +52,7 @@ int main(){
             
             mp->messages[mp->in]=x; //On met le nombre x généré à l'indice "mp->in" 
             
-            printf("Fils: J'ai écrit le chiffre %d dans la case %d\n", x, mp->in);
+            printf("Fils: J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
 
             mp->in=(mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
                                      // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position
@@ -64,18 +64,28 @@ int main(){
 
     }
     else{ //Process pere (le consommateur)
-        for(int i=0;i<20;i++){
-            sem_wait(&mp->s2);
+        for(int i=0;i<20;i++){ //On refait la meme boucle que dans le fils pour que le pere consomme exactement ce qui a été produit
 
+            sem_wait(&mp->s2); //On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le pere se bloque car il n'a plus rien à consommer
+
+            int y=mp->messages[mp->out]; //On va chercher dans la mmap la valeur que le consommateur(le pere) va lire à l'indice "out"
+
+            printf("Pere: J'ai lu le nombre %d dans l'emplacement %d\n", y, mp->out);
+
+            mp-out=(mp->out +1)%N; //De meme que précedemment on se déplace dans la file et on revient au départ après etre arrivé au bout avec %N
+
+            sem_post(&mp->s1); //On incrémente s1 qui correspond au nombre d'emplacements vides
+                               //Et on réveille le fils s'il dormait
         }
 
-        
+        wait(NULL); //Le pere attend que le fils ait finit, on évite la création de processus zombies
+
+        //Ici on a alloué une mémoire partagée avec une mmap, on oublie juste pas de détruire le sémaphore 
+        //Puis de désaouller cette dite mémoire partagée avec munmap pour libérer la mémoire courante, l'équivalent d'un "free()" on peutdire
+        sem_destroy(&mp->s1);
+        sem_destroy(&mp->s2);
+        munmap(mp, sizeof(info_partagee));
     }
-
-
-
-
-
 
 
 }
