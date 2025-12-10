@@ -13,7 +13,7 @@
 
 //Structure qui va définir l'info partagée par le producteur au consommateur
 typedef struct {
-    char messages[N]; //on se restreint à un tableau de 10 entier 
+    int messages[N]; //on se restreint à un tableau de 10 entier 
     int in; //indice ou le producteur va écrire
     int out; //indicé ou le consommateur va lire
     //Nos 2 sémaphores s1 et s2:
@@ -47,17 +47,20 @@ int main(){
     if (fork()==0){ //Process fils (le producteur)
         for(int i=0;i<20;i++){ //On créer 20 nombres à travers une boucle for (le fils produit 20 entiers)
 
-            int x= rand() % 100; //On se genere ici un entier entre 0 et 99
+            int x = rand() % 100; //On se genere ici un entier entre 0 et 99
             sem_wait(&mp->s1); //Si s1=0, le fils dort jusqu'à qu'une place se libere dans la file
             
-            //On utilise strcpy pour copier une chaine simple.
-            // C'est plus simple à lire : "Prends ce texte et mets-le dans mp->messages[mp->in]"
-            strcpy(mp->messages[mp->in], "Salut c'est le fils !");
+            mp->messages[mp->in]=x; //On met le nombre x généré à l'indice "mp->in" 
             
-            // Si tu veux vraiment voir que ça avance, on l'affiche juste dans le terminal ici
-            printf("[Fils] J'ai écrit le message n°%d dans la case %d\n", i, mp->in);
+            printf("Fils: J'ai écrit le chiffre %d dans la case %d\n", x, mp->in);
 
+            mp->in (mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
+                                     // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position
+            sem_post(&mp->s2); //On incrémente le compteur de message, et on réveille le père s'il dormait
+            
+            sleep(1); //On fait dormir le fils 1 sec par précaution
         }
+        exit(0); //Le fils s'arrete ici
 
     }
 
