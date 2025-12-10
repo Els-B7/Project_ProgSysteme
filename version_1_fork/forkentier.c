@@ -34,7 +34,7 @@ int main(){
     if (mp == MAP_FAILED) { //On teste si l'appel à mmap a échoué. Par exemple mémoire insuffisante, fichier invalide,...
         perror("Erreur lors de l'appel mmap"); 
         exit(1); //On termine le programme avec un code erreur
-    }*
+    }
 
     //On initialise ensuite les indices à 0 pour commencer à se déplacer depuis le début du tableau
     mp->in=0;
@@ -54,7 +54,7 @@ int main(){
             
             printf("Fils: J'ai écrit le chiffre %d dans la case %d\n", x, mp->in);
 
-            mp->in (mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
+            mp->in=(mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
                                      // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position
             sem_post(&mp->s2); //On incrémente le compteur de message, et on réveille le père s'il dormait
             
@@ -62,6 +62,14 @@ int main(){
         }
         exit(0); //Le fils s'arrete ici
 
+    }
+    else{
+        for(int i=0;i<20;i++){
+            sem_wait(&mp->s2);
+
+        }
+
+        
     }
 
 
