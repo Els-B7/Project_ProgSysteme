@@ -72,7 +72,7 @@ int main(){
 
             printf("Pere: J'ai lu le nombre %d dans l'emplacement %d\n", y, mp->out);
 
-            mp-out=(mp->out +1)%N; //De meme que précedemment on se déplace dans la file et on revient au départ après etre arrivé au bout avec %N
+            mp->out=(mp->out +1)%N; //De meme que précedemment on se déplace dans la file et on revient au départ après etre arrivé au bout avec %N
 
             sem_post(&mp->s1); //On incrémente s1 qui correspond au nombre d'emplacements vides
                                //Et on réveille le fils s'il dormait
@@ -86,6 +86,6 @@ int main(){
         sem_destroy(&mp->s2);
         munmap(mp, sizeof(info_partagee));
     }
-
+    return 0;
 
 }
