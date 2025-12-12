@@ -49,16 +49,24 @@ int main(){
         for(int i=0;i<20;i++){ //On créer 20 messages à travers cette boucle for (le fils produit 20 messages)
 
             sem_wait(&mp->s1); //Si s1=0, le fils dort jusqu'à qu'une place se libere dans la file
-            
+             %d\
             //On utilise strcpy pour copier une chaine simple.
             // C'est plus simple à lire : "Prends ce texte et mets-le dans mp->messages[mp->in]"
-            strcpy(mp->messages[mp->in], "Salut c'est le fils !");
+            strcpy(mp->messages[mp->in], "Je suis le projet de Prog !");
             
             // Si tu veux vraiment voir que ça avance, on l'affiche juste dans le terminal ici
-            printf("[Fils] J'ai écrit le message n°%d dans la case %d\n", i, mp->in);
+            printf("Fils: J'ai écrit le message %d à l'emplacement %d\n", i, mp->in);
 
+            mp->in = (mp->in + 1) % N;
+            sem_post(&mp->s2);
+            sleep(1);
         }
-
+        exit(0);
+    }
+    else{
+        for(int i=0;i<20;i++){
+            
+        }
     }
 
 
