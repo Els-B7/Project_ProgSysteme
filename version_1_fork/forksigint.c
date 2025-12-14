@@ -58,6 +58,7 @@ int main(){
         perror("Erreur lors de l'appel mmap"); 
         exit(1); //On termine immédiatement le programme avec un code erreur
     }
+    
     //On initialise ensuite les indices à 0 pour commencer à se déplacer depuis le début du tableau
     mp->in = 0;
     mp->out = 0;
