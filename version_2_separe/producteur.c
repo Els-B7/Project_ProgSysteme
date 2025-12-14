@@ -1,95 +1,87 @@
-#include "../common.h"
+// Lancer dans 2 terminales les programmes separrement 
+#include <stdlib.h>
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <semaphore.h>
+#include <sys/mman.h>
+#include <fcntl.h> // Nécessaire pour O_CREAT, O_RDWR
 #include <time.h>
 
-// Dans la version 1, la mémoire était anonyme et héritée. Ici, les processus ne se connaissent pas. Ils doivent utiliser un nom (défini dans common.h) pour retrouver la ressource dans le système.
+// On définit les constantes directement ici
+#define N 10 // le nombre d'entiers qu'on va utiliser dans le tableau
 
-// Le Producteur (Créateur) : Doit créer la zone (O_CREAT) et surtout définir sa taille (ftruncate).
-// Le Consommateur (Utilisateur) : Doit seulement ouvrir la zone existante et récupérer sa taille (ou utiliser sizeof puisqu'on a common.h)
+// Noms pour retrouver la mémoire et les sémaphores dans le système (/dev/shm)
+#define SHM_NAME "/memoire_partagee_projet"
+#define SEM_S1_NAME "/sem_vide_s1" 
+#define SEM_S2_NAME "/sem_plein_s2"
 
-// Ce programme doit lancer l'initialisation. Slide 96 (partie if (fork() == 0) qui crée) et Slide 137.
+// Structure qui va définir l'info partagée
+// On garde exactement les mêmes champs que dans la version fork
+typedef struct {
+    int messages[N]; // on se restreint à un tableau de 10 entiers 
+    int in;  // indice ou le producteur va écrire
+    int out; // indice ou le consommateur va lire
+} info_partagee;
 
-int main() {
-    // Nettoyage préventif (shm_unlink et sem_unlink)
-    // C'est une sécurité au cas où une exécution précédente a mal fini.
-    shm_unlink(SHM_NAME); 
-    sem_unlink(SEM_VIDE);
-    sem_unlink(SEM_MUTEX);
-    sem_unlink(SEM_PLEIN);
-    
-    // Création de la mémoire partagée (shm_open)
-    // Slide 96 : Utilise O_CREAT | O_RDWR et les droits 0644
+int main(){
+
+    // Etape 1 : Création de la zone mémoire partagée
+    // Contrairement au fork où on fait MAP_ANONYMOUS, ici on doit nommer la zone
+    // shm_open c'est un peu comme open() mais pour créer un objet mémoire partagée POSIX
     int fd = shm_open(SHM_NAME, O_CREAT | O_RDWR, 0644);
-    if (fd == -1) { perror("shm_open"); exit(1); }
+    if (fd == -1) { perror("Erreur shm_open"); exit(1); }
 
-    // Définition de la taille (ftruncate) - ÉTAPE IMPORTANTE
-    // Slide 95 : "utiliser ftruncate pour définir la taille"
-    if (ftruncate(fd, sizeof(shared_data_t)) == -1) { perror("ftruncate"); exit(1); }
+    // Etape 2 : On définit la taille (obligatoire avec shm_open)
+    // ftruncate permet de "tailler" la zone à la bonne dimension
+    if (ftruncate(fd, sizeof(info_partagee)) == -1) { perror("ftruncate"); exit(1); }
 
-    // Mappage (mmap)
-    // Slide 87 : Pas de MAP_ANONYMOUS ici
-    shared_data_t *shared_data = mmap(NULL, sizeof(shared_data_t), 
-                                      PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
-    if (shared_data == MAP_FAILED) { perror("mmap"); exit(1); }
-    close(fd); // On peut fermer le descripteur après le mmap 
+    // Etape 3 : Le mappage (mmap)
+    // "mp" pour "memoire partagée", plus facile à retenir
+    // On met MAP_SHARED pour que les modifs soient visibles par l'autre processus
+    info_partagee *mp = mmap(NULL, sizeof(info_partagee), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 
-    // Initialisation des variables (in, out) à 0
-    shared_data->in = 0;
-    shared_data->out = 0;
-
-    // Création des Sémaphores (sem_open)
-    // Slide 129 : Utilise O_CREAT avec les valeurs initiales (N, 0, 1)
-    sem_t *sem_vide = sem_open(SEM_VIDE, O_CREAT, 0644, N);
-    if (sem_vide == SEM_FAILED) { 
-        perror("Erreur sem_open SEM_VIDE"); 
+    if (mp == MAP_FAILED) { // On teste si l'appel à mmap a échoué
+        perror("Erreur lors de l'appel mmap"); 
         exit(1); 
     }
+    close(fd); // On a plus besoin du descripteur une fois mappé
 
-    /* Le sémaphore 'plein' doit démarrer à 0 (aucune case remplie) */
-    sem_t *sem_plein = sem_open(SEM_PLEIN, O_CREAT, 0644, 0);
-    if (sem_plein == SEM_FAILED) { 
-        perror("Erreur sem_open SEM_PLEIN"); 
-        exit(1); 
-    }
+    // On initialise ensuite les indices à 0 pour commencer à se déplacer depuis le début du tableau
+    mp->in = 0;
+    mp->out = 0;
 
-    sem_t *sem_mutex = sem_open(SEM_MUTEX, O_CREAT, 0644, 1);
-    if (sem_mutex == SEM_FAILED) { 
-        perror("Erreur sem_open SEM_MUTEX"); 
-        exit(1); 
-    }
+    // Etape 4 : Les sémaphores
+    // Ici on utilise sem_open au lieu de sem_init car les processus ne sont pas père/fils
+    // s1 = places vides (initialisé à N=10)
+    sem_t *s1 = sem_open(SEM_S1_NAME, O_CREAT, 0644, N); 
+    
+    // s2 = places pleines (initialisé à 0 au départ car vide)
+    sem_t *s2 = sem_open(SEM_S2_NAME, O_CREAT, 0644, 0); 
 
-    printf("[Producteur] Prêt. Je commence à produire.\n");
-    srand(time(NULL) ^ getpid());
+    if (s1 == SEM_FAILED || s2 == SEM_FAILED) { perror("Erreur sem_open"); exit(1); }
 
-    // BOUCLE DE PRODUCTION 
-    // Meme logique que la v1 (main_fork.c), pour le producteur
-    // P(vide), P(mutex), écriture, V(mutex), V(plein)
+    srand(time(NULL) ^ getpid()); // Pour avoir des nombres différents à chaque lancement
 
-    while (1) { // Boucle sans condition d'arrêt (modélise le comportement attendu d'un processus système)
-        sleep(1);
-        int val = rand() % 100; // Produit un entier aléatoire
-            
-        // Attendre qu'il y est une place libre (P(sem_vide))
-        sem_wait(sem_vide);
+    // --- DEBUT DE LA PRODUCTION ---
+    
+    for(int i=0; i<20; i++){ // On créer 20 nombres à travers une boucle for (comme dans le fork)
 
-        // Verouiller l'accès aux données/index (P(sem_mutex))
-        sem_wait(sem_mutex);
+        int x = rand() % 100; // On se genere ici un entier entre 0 et 99
+        
+        sem_wait(s1); // Si s1=0, le producteur dort jusqu'à qu'une place se libere dans la file
+        
+        mp->messages[mp->in] = x; // On met le nombre x généré à l'indice "mp->in" 
+        
+        printf("Producteur: J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
 
-        // Ecriture de la donnée
-        shared_data->buffer[shared_data->in] = val;
-        printf("[Producteur PID:%d] Écrit %d à l'index %d\n", getpid(), val, shared_data->in);
-
-        // MAJ de l'index circulaire
-        shared_data->in = (shared_data->in + 1) % N; // Retourne à 0 si shared_data->in + 1 = N
-
-        // Deverouiller l'accès aux données/index (V(sem_mutex))
-        sem_post(sem_mutex);
-
-        // Signaler si il y a un nouvelle element plein (V(sem_plein))
-        sem_post(sem_plein);
+        mp->in = (mp->in + 1) % N; // On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
+                                   // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position
+        
+        sem_post(s2); // On incrémente le compteur de message, et on réveille le consommateur s'il dormait
+        
+        sleep(1); // On fait dormir le producteur 1 sec par précaution
     }
 
     return 0;
 }
-
-
-

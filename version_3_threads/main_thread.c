@@ -10,110 +10,115 @@
 
 // ------------------------------------------------------------------------------------------------
 
-#include "../common.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
 #include <pthread.h>
+#include <semaphore.h>
 #include <time.h>
 
-// Variables globales (Partagées par tous les threads) 
-// Plus besoin de mmap. Les threads voient ces variables directement.
-shared_data_t shared_data;
+// On garde la même constante que dans le fork
+#define N 10 
 
-// Sémaphores (Directement les structures, pas des pointeurs)
-sem_t sem_vide;
-sem_t sem_plein;
-sem_t sem_mutex;
+// Structure identique à la version fork
+// Les threads partagent cette structure via une variable globale ou un pointeur
+typedef struct {
+    int messages[N]; // le tableau de 10 entiers
+    int in;  // indice écriture
+    int out; // indice lecture
+    // On met les sémaphores DANS la structure comme pour le fork
+    sem_t s1; // Emplacements vides
+    sem_t s2; // Emplacements pleins
+} info_partagee;
 
-// Routine du producteur
+// Variable globale : Les threads partagent naturellement la mémoire du processus.
+// Pas besoin de mmap ici.
+info_partagee donnee_partagee; 
+
+// Fonction du PRODUCTEUR (équivalent du if(fork()==0)) 
 void *producteur(void *arg) {
-    printf("[Producteur] Thread lancé.\n");
-    srand(time(NULL));
+    // On récupère le pointeur vers la structure partagée
+    info_partagee *mp = (info_partagee *)arg;
 
-    while (1) {
-        sleep(1);
-        int val = rand() % 100;
+    srand(time(NULL)); // Init de l'aléatoire pour ce thread
 
-        // Attente d'une place libre
-        sem_wait(&sem_vide);
-        // Verrouillage
-        sem_wait(&sem_mutex);
+    for(int i=0; i<20; i++) { // On produit 20 entiers (comme dans le fork)
 
-        // Section Critique
-        shared_data.buffer[shared_data.in] = val;
-        printf("[Producteur] Écrit %d à l'index %d\n", val, shared_data.in);
-        shared_data.in = (shared_data.in + 1) % N;
+        int x = rand() % 100; // On genere un entier
+        
+        sem_wait(&mp->s1); // Si s1=0 (pas de place vide), on attend
+        
+        mp->messages[mp->in] = x; // On écrit le nombre
+        
+        printf("Producteur (Thread): J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
 
-        // Déverrouillage
-        sem_post(&sem_mutex);
-        // Signal donnée prête
-        sem_post(&sem_plein);
+        mp->in = (mp->in + 1) % N; // Gestion circulaire de l'index
+
+        sem_post(&mp->s2); // On signale qu'il y a un message (s2++)
+        
+        sleep(1); // Pause par précaution
     }
-
-    pthread_exit(NULL);
+    pthread_exit(NULL); // Fin du thread
 }
 
-// Routine du consommateur
+// Fonction du CONSOMMATEUR (équivalent du else)
 void *consommateur(void *arg) {
-    printf("[Consommateur] Thread lancé.\n");
-    while (1) {
-        sleep(2);
+    info_partagee *mp = (info_partagee *)arg;
 
-        // Attente donnée
-        sem_wait(&sem_plein);
-        // Verrouillage
-        sem_wait(&sem_mutex);
+    for(int i=0; i<20; i++) { // On consomme exactement 20 fois
+        
+        sem_wait(&mp->s2); // Si s2=0 (pas de message), on attend
 
-        // Section critique
-        int val = shared_data.buffer[shared_data.out];
-        printf("\t\t[Consommateur] Lit %d à l'index %d\n", val, shared_data.out);
-        shared_data.out = (shared_data.out + 1) % N;
+        int y = mp->messages[mp->out]; // On lit la valeur
 
-        // Déverrouillage
-        sem_post(&sem_mutex);
-        // Signal place libre
-        sem_post(&sem_vide);
+        printf("\t\tConsommateur (Thread): J'ai lu le nombre %d dans l'emplacement %d\n", y, mp->out);
+
+        mp->out = (mp->out + 1) % N; // Gestion circulaire
+
+        sem_post(&mp->s1); // On signale qu'une place s'est libérée (s1++)
     }
-    pthread_exit(NULL);
+    pthread_exit(NULL); // Fin du thread
 }
-
 
 int main() {
-    // Initialisation des Sémaphores (sem_init)
-    // Param 2 = 0 : Partagé entre threads du même processus
-    // Param 3 : Valeur initiale
-    sem_init(&sem_vide, 0, N);
-    sem_init(&sem_plein, 0, 0);
-    sem_init(&sem_mutex, 0, 1);
 
-    // Initialisation des index
-    shared_data.in = 0;
-    shared_data.out = 0;
+    // Pointeur pour simplifier la notation et ressembler au code fork
+    info_partagee *mp = &donnee_partagee;
 
-    printf("--- Version 3 (Threads) Démarrée ---\n");
+    // Initialisation des indices
+    mp->in = 0;
+    mp->out = 0;
 
-    // Création des threads
+    // Initialisation des sémaphores (sem_init)
+    // Attention : le 2ème paramètre est 0 car on partage entre threads du même processus
+    // (Dans le fork c'était 1 pour partager entre processus)
+    sem_init(&mp->s1, 0, N); // N places vides au début
+    sem_init(&mp->s2, 0, 0); // 0 place pleine au début
+
+    // Création des threads (Identifiants)
     pthread_t thread_prod, thread_cons;
 
-    // pthread_create(pointeur_thread, attributs, fonction, arguments)
-    if (pthread_create(&thread_prod, NULL, producteur, NULL) != 0) {
+    // Lancement des threads (équivalent des fork)
+    // On passe l'adresse de 'donnee_partagee' en argument
+    if (pthread_create(&thread_prod, NULL, producteur, (void*)mp) != 0) {
         perror("Erreur création thread producteur");
         exit(1);
     }
 
-    if (pthread_create(&thread_cons, NULL, consommateur, NULL) != 0) {
+    if (pthread_create(&thread_cons, NULL, consommateur, (void*)mp) != 0) {
         perror("Erreur création thread consommateur");
         exit(1);
     }
 
-    // Attente de la fin des threads (Join)
-    // Le main attend ici indéfiniment car les threads ont des boucles while(1)
+    // Attente de la fin des threads (équivalent du wait(NULL))
     pthread_join(thread_prod, NULL);
     pthread_join(thread_cons, NULL);
 
-    // Destruction des sémaphores (si on sort de la boucle)
-    sem_destroy(&sem_vide);
-    sem_destroy(&sem_plein);
-    sem_destroy(&sem_mutex);
+    // Nettoyage
+    sem_destroy(&mp->s1);
+    sem_destroy(&mp->s2);
+    
+    // Pas de munmap ni de shm_unlink car c'est de la mémoire standard du processus
 
     return 0;
 }
-
