@@ -60,8 +60,7 @@ int main(){
 
             sem_wait(&mp->s1); //Si s1=0, le fils dort jusqu'à qu'une place se libere dans la file
             
-            //On utilise strcpy pour copier une chaine simple.
-            // C'est plus simple à lire : "Prends ce texte et mets-le dans mp->messages[mp->in]"
+            //On utilise strcpy pour copier une chaine de caractere à l'emplacement mp->in
             strcpy(mp->messages[mp->in], "Je suis le projet de Prog !");
             
             printf("Fils: J'ai écrit le message %d à l'emplacement %d\n", i, mp->in);
