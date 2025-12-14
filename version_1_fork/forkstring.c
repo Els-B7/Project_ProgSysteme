@@ -32,6 +32,16 @@ int main(){
     //On utilise une mmap pour avoir une zone mémoire partagée anonyme entre le processus fils et le pere
     info_partagee *mp = mmap(NULL, sizeof(info_partagee),PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); //"mp" pour "memoire partagée", plus facile à retenir
 
+    //Explication du cours pour la mmap:
+    //La sone mémoire ou sera placé le mappage (NULL= o laise le noyau le faire).
+    //La taille de la zone mémoire
+    //La protection d'accès (lecture, écriture, exécution) avec les drapeaux (flags) PROT_NONE, PROT_READ, PROT WRITE
+    //Ces flags servent à savoir s'il s'agit d'une protection privée ou partagée.
+    //Ici avec le MAP_ANONYMOUS on a pas besoin de spécifier de descripteur (-1) ou d'offset (0) car 
+    //ce ne sera pas un fichier courant qui sera mappé. A la place, on aura un grand espace mémoire rempli de 0.*
+    //Enfin, avec MAP_SHARED, on permet aux autres processus mappant la même région d'avoir le même mappage. 
+    //Dans ce cas précis ça permet au producteur et au consommateur d'avoir accès à un espace mémoire en commun et modifiable.
+    
     if (mp == MAP_FAILED) { //On teste si l'appel à mmap a échoué. Par exemple mémoire insuffisante, fichier invalide,...
         perror("Erreur lors de l'appel mmap"); 
         exit(1); //On termine le programme avec un code erreur
@@ -49,30 +59,47 @@ int main(){
         for(int i=0;i<20;i++){ //On créer 20 messages à travers cette boucle for (le fils produit 20 messages)
 
             sem_wait(&mp->s1); //Si s1=0, le fils dort jusqu'à qu'une place se libere dans la file
-             %d\
+            
             //On utilise strcpy pour copier une chaine simple.
             // C'est plus simple à lire : "Prends ce texte et mets-le dans mp->messages[mp->in]"
             strcpy(mp->messages[mp->in], "Je suis le projet de Prog !");
             
-            // Si tu veux vraiment voir que ça avance, on l'affiche juste dans le terminal ici
             printf("Fils: J'ai écrit le message %d à l'emplacement %d\n", i, mp->in);
 
-            mp->in = (mp->in + 1) % N;
-            sem_post(&mp->s2);
-            sleep(1);
-        }
-        exit(0);
-    }
-    else{
-        for(int i=0;i<20;i++){
+            mp->in = (mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
+                                       // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position
             
+            sem_post(&mp->s2); //On incrémente le compteur de message, et on réveille le père s'il dormait
+            
+            sleep(1); //On fait dormir le fils 1 sec par précaution
         }
+        exit(0); //Le fils s'arrete ici
     }
+    else{ //Process pere (le consommateur)
+        for(int i=0;i<20;i++){ //On refait la meme boucle que dans le fils pour que le pere consomme exactement ce qui a été produit
+            
+            sem_wait(&mp->s2); //On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le pere se bloque car il n'a plus rien à consommer
 
+            //On va chercher dans la mmap le string que le consommateur (le pere) va lire à l'indice "out"
+            //Ici on utilise une chaine de charactere temporaire pour copier la chaine la chaine dessus
+            char y[128];
+            strcpy(y, mp->messages[mp->out]); 
 
+            printf("Pere: J'ai lu le message '%s' dans l'emplacement %d\n", y, mp->out);
 
+            mp->out=(mp->out +1)%N; //De meme que précedemment on se déplace dans la file et on revient au départ après etre arrivé au bout avec %N
 
+            sem_post(&mp->s1); //On incrémente s1 qui correspond au nombre d'emplacements vides
+                               //Et on réveille le fils s'il dormait
+        }
 
+        wait(NULL); //Le pere attend que le fils ait finit, on évite la création de processus zombies
 
-
+        //Ici on a alloué une mémoire partagée avec une mmap, on oublie juste pas de détruire le sémaphore 
+        //Puis de désaouller cette dite mémoire partagée avec munmap pour libérer la mémoire courante, l'équivalent d'un "free()" on peutdire
+        sem_destroy(&mp->s1);
+        sem_destroy(&mp->s2);
+        munmap(mp, sizeof(info_partagee));
+    }
+    return 0;
 }

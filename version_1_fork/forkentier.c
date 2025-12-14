@@ -31,6 +31,16 @@ int main(){
     //On utilise une mmap pour avoir une zone mémoire partagée anonyme entre le processus fils et le pere
     info_partagee *mp = mmap(NULL, sizeof(info_partagee),PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); //"mp" pour "memoire partagée", plus facile à retenir
 
+    //Explication du cours pour la mmap:
+    //La sone mémoire ou sera placé le mappage (NULL= o laise le noyau le faire).
+    //La taille de la zone mémoire
+    //La protection d'accès (lecture, écriture, exécution) avec les drapeaux (flags) PROT_NONE, PROT_READ, PROT WRITE
+    //Ces flags servent à savoir s'il s'agit d'une protection privée ou partagée.
+    //Ici avec le MAP_ANONYMOUS on a pas besoin de spécifier de descripteur (-1) ou d'offset (0) car 
+    //ce ne sera pas un fichier courant qui sera mappé. A la place, on aura un grand espace mémoire rempli de 0.*
+    //Enfin, avec MAP_SHARED, on permet aux autres processus mappant la même région d'avoir le même mappage. 
+    //Dans ce cas précis ça permet au producteur et au consommateur d'avoir accès à un espace mémoire en commun et modifiable.
+
     if (mp == MAP_FAILED) { //On teste si l'appel à mmap a échoué. Par exemple mémoire insuffisante, fichier invalide,...
         perror("Erreur lors de l'appel mmap"); 
         exit(1); //On termine le programme avec un code erreur
@@ -68,7 +78,7 @@ int main(){
 
             sem_wait(&mp->s2); //On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le pere se bloque car il n'a plus rien à consommer
 
-            int y=mp->messages[mp->out]; //On va chercher dans la mmap la valeur que le consommateur(le pere) va lire à l'indice "out"
+            int y = mp->messages[mp->out]; //On va chercher dans la mmap la valeur que le consommateur(le pere) va lire à l'indice "out"
 
             printf("Pere: J'ai lu le nombre %d dans l'emplacement %d\n", y, mp->out);
 
