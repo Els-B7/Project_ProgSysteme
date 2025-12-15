@@ -1,7 +1,12 @@
+//Toutes les libraires dont l'on aura besoin:
+#define _GNU_SOURCE
 #include <stdlib.h>
+#include <sys/wait.h>
+#include <sys/types.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
+#include <signal.h>
 #include <semaphore.h>
 #include <sys/mman.h>
 #include <fcntl.h>
@@ -11,7 +16,7 @@
 #define SEM_S1_NAME "/sem_vide_s1" 
 #define SEM_S2_NAME "/sem_plein_s2"
 
-// On remet la structure pour que le compilo connaisse la taille
+//Structure qui va définir l'info partagée (copiée du producteur)
 typedef struct {
     int messages[N]; 
     int in; 
@@ -20,59 +25,55 @@ typedef struct {
 
 int main(){
 
-    // Petit délai pour être sûr que le producteur a eu le temps de créer la shm
     printf("[Consommateur] Tentative de connexion dans 1 seconde...\n");
-    sleep(1); 
+    sleep(1);
 
-    // Etape 1 : Ouverture de la zone (pas de O_CREAT ici, elle existe déjà)
+    //On ouvre la zone mémoire existante
     int fd = shm_open(SHM_NAME, O_RDWR, 0644);
     if (fd == -1) { 
         perror("Erreur shm_open (Lance le producteur d'abord !)"); 
         exit(1); 
     }
 
-    // Etape 2 : Mappage en mémoire
-    // On récupère exactement la même zone que le producteur
+    //On utilise une mmap pour avoir une zone mémoire partagée
     info_partagee *mp = mmap(NULL, sizeof(info_partagee), PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
 
-    if (mp == MAP_FAILED) { perror("Erreur mmap"); exit(1); }
+    if (mp == MAP_FAILED) { 
+        perror("Erreur lors de l'appel mmap"); 
+        exit(1); 
+    }
     close(fd);
 
-    // Etape 3 : Récupération des sémaphores
-    // On met 0 comme valeur car ils sont déjà initialisés par le producteur
+    //On ouvre les sémaphores existants
     sem_t *s1 = sem_open(SEM_S1_NAME, 0);
     sem_t *s2 = sem_open(SEM_S2_NAME, 0);
 
     if (s1 == SEM_FAILED || s2 == SEM_FAILED) { perror("Erreur sem_open"); exit(1); }
 
-    // --- DEBUT DE LA CONSOMMATION ---
+    //Process consommateur
+    for(int i=0;i<20;i++){ //On refait la meme boucle que dans le producteur pour que le consommateur consomme exactement ce qui a été produit
 
-    for(int i=0; i<20; i++){ // On refait la meme boucle que dans le producteur pour consommer exactement ce qui a été produit
+        sem_wait(s2); //On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le consommateur se bloque car il n'a plus rien à consommer
 
-        sem_wait(s2); // On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le consommateur se bloque
-
-        int y = mp->messages[mp->out]; // On va chercher dans la mmap la valeur à l'indice "out"
+        int y = mp->messages[mp->out]; //On va chercher dans la mmap la valeur que le consommateur va lire à l'indice "out"
 
         printf("Consommateur: J'ai lu le nombre %d dans l'emplacement %d\n", y, mp->out);
 
-        mp->out = (mp->out + 1) % N; // De meme que précedemment on se déplace dans la file avec le modulo %N
+        mp->out=(mp->out +1)%N; //De meme que précedemment on se déplace dans la file et on revient au départ après etre arrivé au bout avec %N
 
-        sem_post(s1); // On incrémente s1 (emplacements vides) et on réveille le producteur
+        sem_post(s1); //On incrémente s1 qui correspond au nombre d'emplacements vides
+                      //Et on réveille le producteur s'il dormait
     }
-    
-    // On ferme les sémaphores
+
+    //Ici on a alloué une mémoire partagée avec shm_open/mmap
+    //On nettoie les sémaphores et la mémoire partagée comme dans la version fork (mais avec unlink pour les nommés)
     sem_close(s1);
     sem_close(s2);
-
-    // On supprime les noms du système (sem_unlink), équivalent du sem_destroy mais pour les nommés
     sem_unlink(SEM_S1_NAME);
     sem_unlink(SEM_S2_NAME);
     
-    // On libère la mémoire (munmap)
     munmap(mp, sizeof(info_partagee));
-    
-    // On supprime l'objet mémoire partagée (shm_unlink), c'est le ménage final
-    shm_unlink(SHM_NAME);
+    shm_unlink(SHM_NAME); //On détruit l'objet mémoire partagée du système
 
     return 0;
 }

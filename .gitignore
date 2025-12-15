@@ -9,5 +9,9 @@ fork_sigint
 fork_string
 consommateur_int
 producteur_int
+consommateur_string
+producteur_string
+consommateur_sigint
+producteur_sigint
 thread_int
 communicant_exec
