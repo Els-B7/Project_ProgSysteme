@@ -10,11 +10,19 @@
 
 // ------------------------------------------------------------------------------------------------
 
+//Toutes les libraires dont l'on aura besoin:
+#define _GNU_SOURCE
+#include <sys/wait.h>
+#include <sys/types.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <unistd.h>
-#include <pthread.h>
+#include <signal.h> // pour sigaction, kill...
 #include <semaphore.h>
+#include <sys/mman.h>
+#include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
+#include <sys/stat.h> // Pour mkfifo
+#include <string.h>   // Pour strcmp
+#include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
 
 // On garde la même constante que dans le fork
@@ -42,11 +50,45 @@ void *producteur(void *arg) {
 
     srand(time(NULL)); // Init de l'aléatoire pour ce thread
 
+    // SETUP COMMUNICANT
+    // -------------------------
+    // Le producteur crée le tube nommé (cf. Slide 74)
+    mkfifo("/tmp/pipe_prod", 0666); 
+    
+    // Ouverture en lecture NON BLOQUANTE (cf. TP 2.2)
+    // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
+    int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
+    char buffer_comm[128];
+    // -------------------------
+
     for(int i=0; i<20; i++) { // On produit 20 entiers (comme dans le fork)
 
         int x = rand() % 100; // On genere un entier
         
         sem_wait(&mp->s1); // Si s1=0 (pas de place vide), on attend
+
+        // ECOUTE DU COMMUNICANT 
+        // ----------------------------- 
+        // Le programme tente de lire. Renvoie -1 immédiatement si vide (grâce à O_NONBLOCK)
+        int lu = read(fd_comm, buffer_comm, 128);
+            
+        if (lu > 0) {
+            buffer_comm[lu] = '\0'; // On termine la chaîne proprement
+                
+            // Gestion de l'arrêt
+            if (strcmp(buffer_comm, "stop") == 0) {
+                printf("[Producteur] Ordre STOP reçu. Arrêt immédiat.\n");
+                exit(0); 
+            } else {
+                // Conversion de la chaîne reçue en entier pour l'injecter
+                int val_forcee = atoi(buffer_comm);
+                printf("[Producteur] Valeur forcée reçue du communicant : %d\n", val_forcee);
+                    
+                // On écrase la valeur aléatoire par celle du communicant
+                x = val_forcee; 
+            }
+        }
+        // ----------------------------- 
         
         mp->messages[mp->in] = x; // On écrit le nombre
         

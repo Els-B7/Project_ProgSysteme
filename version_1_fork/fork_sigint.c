@@ -1,14 +1,18 @@
 //Toutes les libraires dont l'on aura besoin:
 #define _GNU_SOURCE
-#include <stdlib.h>
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
-#include <string.h>
 #include <unistd.h>
-#include <signal.h>      //Pour sigaction, kill,...
+#include <signal.h> // pour sigaction, kill...
 #include <semaphore.h>
-#include <sys/mman.h>    //Pour PROT_READ, PROT_WRITE,...
+#include <sys/mman.h>
+#include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
+#include <sys/stat.h> // Pour mkfifo
+#include <string.h>   // Pour strcmp
+#include <stdlib.h>   // Pour atoi (version int)
+#include <time.h>
+
 #define N 10 //le nombre de message de la file, qu'on va utiliser dans le tableau
 
 //Structure qui va définir l'info partagée par le producteur au consommateur

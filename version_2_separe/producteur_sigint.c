@@ -1,16 +1,17 @@
 // Lancer dans 2 terminales les programmes separrement 
 //Toutes les libraires dont l'on aura besoin:
 #define _GNU_SOURCE
-#include <stdlib.h>
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
-#include <string.h>
 #include <unistd.h>
-#include <signal.h>
+#include <signal.h> // pour sigaction, kill...
 #include <semaphore.h>
-#include <sys/mman.h> 
-#include <fcntl.h> // Nécessaire pour O_CREAT, O_RDWR
+#include <sys/mman.h>
+#include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
+#include <sys/stat.h> // Pour mkfifo
+#include <string.h>   // Pour strcmp
+#include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
 
 #define N 10 //le nombre d'entiers qu'on va utiliser dans le tableau

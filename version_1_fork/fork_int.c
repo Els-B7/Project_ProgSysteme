@@ -1,13 +1,18 @@
 //Toutes les libraires dont l'on aura besoin:
-#include <stdlib.h>
+#define _GNU_SOURCE
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
-#include <string.h>
 #include <unistd.h>
-#include <signal.h>
+#include <signal.h> // pour sigaction, kill...
 #include <semaphore.h>
-#include <sys/mman.h> //pour PROT_READ, PROT_WRITE,...
+#include <sys/mman.h>
+#include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
+#include <sys/stat.h> // Pour mkfifo
+#include <string.h>   // Pour strcmp
+#include <stdlib.h>   // Pour atoi (version int)
+#include <time.h>
+
 #define N 10 //le nombre d'entiers qu'on va utiliser dans le tableau, 10 c'est arbitraire on aurait pu mettre 5
 
 
@@ -55,11 +60,46 @@ int main(){
     sem_init(&mp->s2, 1, 0); //On initialise après s2 à 0 car la file est vide au départ (0 place pleine)
 
     if (fork()==0){ //Process fils (le producteur)
+        
+        // SETUP COMMUNICANT
+        // -------------------------
+        // Le producteur crée le tube nommé (cf. Slide 74)
+        mkfifo("/tmp/pipe_prod", 0666); 
+        
+        // Ouverture en lecture NON BLOQUANTE (cf. TP 2.2)
+        // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
+        int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
+        char buffer_comm[128];
+        // -------------------------
+
         for(int i=0;i<20;i++){ //On créer 20 nombres à travers une boucle for (le fils produit 20 entiers)
 
             int x = rand() % 100; //On se genere ici un entier entre 0 et 99
             sem_wait(&mp->s1); //Si s1=0, le fils dort jusqu'à qu'une place se libere dans la file
             
+            // ECOUTE DU COMMUNICANT 
+            // ----------------------------- 
+            // Le programme tente de lire. Renvoie -1 immédiatement si vide (grâce à O_NONBLOCK)
+            int lu = read(fd_comm, buffer_comm, 128);
+            
+            if (lu > 0) {
+                buffer_comm[lu] = '\0'; // On termine la chaîne proprement
+                
+                // Gestion de l'arrêt
+                if (strcmp(buffer_comm, "stop") == 0) {
+                    printf("[Producteur] Ordre STOP reçu. Arrêt immédiat.\n");
+                    exit(0); 
+                } else {
+                    // Conversion de la chaîne reçue en entier pour l'injecter
+                    int val_forcee = atoi(buffer_comm);
+                    printf("[Producteur] Valeur forcée reçue du communicant : %d\n", val_forcee);
+                    
+                    // On écrase la valeur aléatoire par celle du communicant
+                    x = val_forcee; 
+                }
+            }
+            // -----------------------------
+
             mp->messages[mp->in]=x; //On met le nombre x généré à l'indice "mp->in" 
             
             printf("Fils: J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
@@ -74,7 +114,43 @@ int main(){
 
     }
     else{ //Process pere (le consommateur)
+
+        //  SETUP COMMUNICANT CONSOMMATEUR 
+        // --------------------------------------
+        // Le consommateur s'assure que son tube d'écoute existe (cf. Slide 74)
+        mkfifo("/tmp/pipe_cons", 0666);
+        
+        // Le descripteur est ouvert avec O_NONBLOCK (cf. TP 2.2)
+        // Ainsi, le consommateur ne bloque pas s'il n'y a pas de message du communicant
+        int fd_comm_cons = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK);
+        char buffer_cons[128];
+        // --------------------------------------
+
         for(int i=0;i<20;i++){ //On refait la meme boucle que dans le fils pour que le pere consomme exactement ce qui a été produit
+
+            // ECOUTE DU COMMUNICANT
+            // -----------------------------
+            // Le consommateur vérifie s'il a reçu un ordre
+            int lu = read(fd_comm_cons, buffer_cons, 128);
+            
+            if (lu > 0) {
+                buffer_cons[lu] = '\0'; // Sécurité chaîne C
+                
+                if (strcmp(buffer_cons, "stop") == 0) {
+                    printf("\n[Pere/Consommateur] Ordre STOP reçu. Arrêt des opérations.\n");
+                    
+                    // Optionnel : On tue le fils pour ne pas laisser de processus orphelin
+                    // kill(0, SIGKILL) envoie le signal à tout le groupe de processus
+                    kill(0, SIGKILL); 
+                    exit(0);
+                } else {
+                    // Si ce n'est pas stop, c'est un message à afficher (Consigne : "c [string]")
+                    printf("\n[Pere/Consommateur] ----------------------------------------\n");
+                    printf("[Pere/Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_cons);
+                    printf("[Pere/Consommateur] ----------------------------------------\n\n");
+                }
+            }
+            // -----------------------------
 
             sem_wait(&mp->s2); //On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le pere se bloque car il n'a plus rien à consommer
 
