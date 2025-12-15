@@ -4,9 +4,10 @@
 *.a
 
 # --- Exécutables générés par le code ---
-forkint
-forksigint
-forkstring
-consommateur
-producteur
-thread
+fork_int
+fork_sigint
+fork_string
+consommateur_int
+producteur_int
+thread_int
+communicant_exec

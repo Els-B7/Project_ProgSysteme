@@ -1,4 +1,5 @@
 //Toutes les libraires dont l'on aura besoin:
+#define _GNU_SOURCE
 #include <stdlib.h>
 #include <sys/wait.h>
 #include <sys/types.h>

@@ -1,6 +1,6 @@
 # --- VARIABLES DE COMPILATION ---
 CC = gcc
-CFLAGS = -Wall -Wextra -g -I. -pthread
+CFLAGS = -Wall -Wextra -g -I. -pthread -D_GNU_SOURCE
 LDFLAGS = -lrt -pthread
 
 # --- NOMS DES EXÉCUTABLES ---
@@ -11,13 +11,13 @@ EXEC_FORK_SIGINT = fork_sigint
 EXEC_PRODUCTEUR_INT = producteur_int
 EXEC_CONSOMMATEUR_INT = consommateur_int
 EXEC_THREAD_INT = thread_int
-EXEC_COMM = communicant
+EXEC_COMM = communicant_exec
 
-all: $(EXEC_FORKINT) $(EXEC_FORKSTRING) $(EXEC_FORKSIGINT) \
-     $(EXEC_PRODUCTEUR) $(EXEC_CONSOMMATEUR) $(EXEC_THREAD) $(EXEC_COMM)
+all: $(EXEC_FORK_INT) $(EXEC_FORK_STRING) $(EXEC_FORK_SIGINT) \
+     $(EXEC_PRODUCTEUR_INT) $(EXEC_CONSOMMATEUR_INT) $(EXEC_THREAD_INT) $(EXEC_COMM)
 
 # --- VERSION 1 : FORK ---
-$(EXEC_FORK_INT): version_1_fork/forkint.c
+$(EXEC_FORK_INT): version_1_fork/fork_int.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 $(EXEC_FORK_STRING): version_1_fork/fork_string.c
@@ -43,5 +43,6 @@ $(EXEC_COMM): communicant/communicant.c
 
 # --- NETTOYAGE ---
 clean:
-	rm -f $(EXEC_FORK_INT) $(EXEC_FORK_STRING) $(EXEC_FORK_SIGINT) \
-	      $
+	rm -f *.o \
+	      $(EXEC_FORK_INT) $(EXEC_FORK_STRING) $(EXEC_FORK_SIGINT) \
+	      $(EXEC_PRODUCTEUR_INT) $(EXEC_CONSOMMATEUR_INT) $(EXEC_THREAD_INT) $(EXEC_COMM)
