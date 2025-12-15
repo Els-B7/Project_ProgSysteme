@@ -1,10 +1,17 @@
+//Toutes les libraires dont l'on aura besoin:
+#define _GNU_SOURCE
+#include <sys/wait.h>
+#include <sys/types.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <unistd.h>
-#include <pthread.h>
+#include <signal.h> // pour sigaction, kill...
 #include <semaphore.h>
+#include <sys/mman.h>
+#include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
+#include <sys/stat.h> // Pour mkfifo
+#include <string.h>   // Pour strcmp
+#include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
-#include <string.h> // Nécessaire pour gérer les strings
 
 // On garde la même constante que dans le fork
 #define N 10 
@@ -31,6 +38,17 @@ void *producteur(void *arg) {
 
     srand(time(NULL)); // Init de l'aléatoire pour ce thread
 
+    // SETUP COMMUNICANT
+    // -------------------------
+    // Le producteur crée le tube nommé (cf. Slide 74)
+    mkfifo("/tmp/pipe_prod", 0666); 
+    
+    // Ouverture en lecture NON BLOQUANTE (cf. TP 2.2)
+    // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
+    int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
+    char buffer_comm[128];
+    // -------------------------
+
     for(int i=0; i<20; i++) { // On produit 20 messages
 
         // On prépare le message (meme message pour producteur et consommateur)
@@ -40,6 +58,26 @@ void *producteur(void *arg) {
         
         sem_wait(&mp->s1); // Si s1=0 (pas de place vide), on attend
         
+        // ECOUTE DU COMMUNICANT 
+        // -----------------------------
+        int lu = read(fd_comm, buffer_comm, 128);
+        
+        if (lu > 0) {
+            buffer_comm[lu] = '\0'; // Sécurité
+            
+            if (strcmp(buffer_comm, "stop") == 0) {
+                printf("[Producteur] Ordre STOP reçu. Arrêt.\n");
+                exit(0);
+            } else {
+                // On remplace le message généré par celui du communicant
+                printf("[Producteur] Remplacement du message par : '%s'\n", buffer_comm);
+                
+                // On copie le message du communicant dans le buffer qui sera envoyé
+                strcpy(buffer_temp, buffer_comm); 
+            }
+        }
+        // -----------------------------
+
         // On copie le string dans la mémoire partagée
         strcpy(mp->messages[mp->in], buffer_temp); 
         
@@ -58,8 +96,43 @@ void *producteur(void *arg) {
 void *consommateur(void *arg) {
     info_partagee *mp = (info_partagee *)arg;
 
+    // SETUP COMMUNICANT CONSOMMATEUR 
+    // --------------------------------------
+    // Le consommateur s'assure que son tube d'écoute existe (cf. Slide 74)
+    mkfifo("/tmp/pipe_cons", 0666);
+    
+    // Le descripteur est ouvert avec O_NONBLOCK (cf. TP 2.2)
+    // Ainsi, le consommateur ne bloque pas s'il n'y a pas de message du communicant
+    int fd_comm_cons = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK);
+    char buffer_cons[128];
+    // --------------------------------------
+
     for(int i=0; i<20; i++) { // On consomme exactement 20 fois
         
+        // ECOUTE DU COMMUNICANT
+        // -----------------------------
+        // Le consommateur vérifie s'il a reçu un ordre
+        int lu = read(fd_comm_cons, buffer_cons, 128);
+        
+        if (lu > 0) {
+            buffer_cons[lu] = '\0'; // Sécurité chaîne C
+            
+            if (strcmp(buffer_cons, "stop") == 0) {
+                printf("\n[Pere/Consommateur] Ordre STOP reçu. Arrêt des opérations.\n");
+                
+                // Optionnel : On tue le fils pour ne pas laisser de processus orphelin
+                // kill(0, SIGKILL) envoie le signal à tout le groupe de processus
+                kill(0, SIGKILL); 
+                exit(0);
+            } else {
+                // Si ce n'est pas stop, c'est un message à afficher (Consigne : "c [string]")
+                printf("\n[Pere/Consommateur] ----------------------------------------\n");
+                printf("[Pere/Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_cons);
+                printf("[Pere/Consommateur] ----------------------------------------\n\n");
+            }
+        }
+        // -----------------------------
+
         sem_wait(&mp->s2); // Si s2=0 (pas de message), on attend
 
         // On lit la valeur (chaine de caractères)

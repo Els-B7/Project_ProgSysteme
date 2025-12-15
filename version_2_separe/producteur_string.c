@@ -1,15 +1,17 @@
+// Lancer dans 2 terminales les programmes separrement 
 //Toutes les libraires dont l'on aura besoin:
 #define _GNU_SOURCE
-#include <stdlib.h>
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
-#include <string.h>
 #include <unistd.h>
-#include <signal.h>
+#include <signal.h> // pour sigaction, kill...
 #include <semaphore.h>
-#include <sys/mman.h> 
-#include <fcntl.h> // Nécessaire pour O_CREAT, O_RDWR
+#include <sys/mman.h>
+#include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
+#include <sys/stat.h> // Pour mkfifo
+#include <string.h>   // Pour strcmp
+#include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
 
 #define N 10 //le nombre de message de la file
@@ -57,15 +59,49 @@ int main(){
 
     if (s1 == SEM_FAILED || s2 == SEM_FAILED) { perror("Erreur sem_open"); exit(1); }
 
+    // SETUP COMMUNICANT
+    // -------------------------
+    // Le producteur crée le tube nommé (cf. Slide 74)
+    mkfifo("/tmp/pipe_prod", 0666); 
+    
+    // Ouverture en lecture NON BLOQUANTE (cf. TP 2.2)
+    // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
+    int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
+    char buffer_comm[128];
+    // -------------------------
+
     //Process producteur
     for(int i=0;i<20;i++){ //On créer 20 messages à travers cette boucle for (le producteur produit 20 messages)
 
+        // On prépare un message par défaut dans un buffer temporaire
+        char buffer_temp[128];
+        sprintf(buffer_temp, "Message_Automatique_%d", i);
+
         sem_wait(s1); //Si s1=0, le producteur dort jusqu'à qu'une place se libere dans la file
         
+        // ECOUTE DU COMMUNICANT 
+        // -----------------------------
+        int lu = read(fd_comm, buffer_comm, 128);
+        
+        if (lu > 0) {
+            buffer_comm[lu] = '\0'; // Sécurité
+            
+            if (strcmp(buffer_comm, "stop") == 0) {
+                printf("[Producteur] Ordre STOP reçu. Arrêt.\n");
+                exit(0);
+            } else {
+                // On remplace le message généré par celui du communicant
+                printf("[Producteur] Remplacement du message par : '%s'\n", buffer_comm);
+                
+                // On copie le message du communicant dans le buffer qui sera envoyé
+                strcpy(buffer_temp, buffer_comm); 
+            }
+        }
+        // -----------------------------
+
         //On utilise strcpy pour copier une chaine de caractere à l'emplacement mp->in
-        //On change un peu le message pour voir que ça bouge (optionnel)
-        sprintf(mp->messages[mp->in], "Je suis le projet de Prog ! (msg %d)", i);
-        // Ou juste : strcpy(mp->messages[mp->in], "Je suis le projet de Prog !");
+        strcpy(mp->messages[mp->in], "Je suis le projet de Prog !");
+
         
         printf("Producteur: J'ai écrit le message %d à l'emplacement %d\n", i, mp->in);
 
@@ -76,6 +112,12 @@ int main(){
         
         sleep(1); //On fait dormir le producteur 1 sec par précaution
     }
+    // // Nettoyage final (optionnel car le programme s'arrête)
+    // munmap(mp, sizeof(info_partagee));
+    // sem_close(s1);
+    // sem_close(s2);
+    // // On ne fait pas sem_unlink ici car le consommateur en a peut-être encore besoin
+    // // shm_unlink non plus
 
     return 0;
 }

@@ -1,9 +1,17 @@
+//Toutes les libraires dont l'on aura besoin:
+#define _GNU_SOURCE
+#include <sys/wait.h>
+#include <sys/types.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <unistd.h>
-#include <pthread.h>
+#include <signal.h> // pour sigaction, kill...
 #include <semaphore.h>
-#include <signal.h> // Pour la gestion des signaux (SIGINT)
+#include <sys/mman.h>
+#include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
+#include <sys/stat.h> // Pour mkfifo
+#include <string.h>   // Pour strcmp
+#include <stdlib.h>   // Pour atoi (version int)
+#include <time.h>
 
 #define N 10 
 
