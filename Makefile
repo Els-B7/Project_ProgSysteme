@@ -27,7 +27,7 @@ $(EXEC_FORKSIGINT): version_1_fork/forksigint.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 # --- VERSION 2 : SÉPARÉS ---
-$(EXEC_V2_PROD): version_2_separe/producteur.c
+$(EXEC_PRODUCTEUR): version_2_separe/producteur.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 $(EXEC_CONSOMMATEUR): version_2_separe/consommateur.c
