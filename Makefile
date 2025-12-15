@@ -4,17 +4,17 @@ CFLAGS = -Wall -Wextra -g -I. -pthread
 LDFLAGS = -lrt -pthread
 
 # --- NOMS DES EXÉCUTABLES ---
-EXEC_FORKENTIER = forkentier
+EXEC_FORKINT = forkint
 EXEC_FORKSTRING = forkstring
 EXEC_FORKSIGINT = forksigint
 
-EXEC_V2_PROD = producteur
-EXEC_V2_CONS = consommateur
-EXEC_V3 = main_thread
-EXEC_COMM = communicant_prog
+EXEC_PRODUCTEUR = producteur
+EXEC_CONSOMMATEUR = consommateur
+EXEC_THREAD = thread
+EXEC_COMM = communicant
 
 all: $(EXEC_FORKENTIER) $(EXEC_FORKSTRING) $(EXEC_FORKSIGINT) \
-     $(EXEC_V2_PROD) $(EXEC_V2_CONS) $(EXEC_V3) $(EXEC_COMM)
+     $(EXEC_PRODUCTEUR) $(EXEC_CONSOMMATEUR) $(EXEC_THREAD) $(EXEC_COMM)
 
 # --- VERSION 1 : FORK ---
 $(EXEC_FORKENTIER): version_1_fork/forkentier.c
@@ -30,11 +30,11 @@ $(EXEC_FORKSIGINT): version_1_fork/forksigint.c
 $(EXEC_V2_PROD): version_2_separe/producteur.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
-$(EXEC_V2_CONS): version_2_separe/consommateur.c
+$(EXEC_CONSOMMATEUR): version_2_separe/consommateur.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 # --- VERSION 3 : THREADS ---
-$(EXEC_V3): version_3_threads/main_thread.c
+$(EXEC_THREAD): version_3_threads/thread.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
 # --- COMMUNICANT ---

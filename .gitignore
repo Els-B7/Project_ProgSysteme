@@ -4,8 +4,8 @@
 *.a
 
 # --- Exécutables générés par le code ---
-main_fork
-producteur
+forkentier
+forksigint
+forkstring
 consommateur
-main_thread
-communicant_prog
+producteur
