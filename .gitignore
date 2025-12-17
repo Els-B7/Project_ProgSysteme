@@ -1,9 +1,9 @@
-# --- Fichiers de compilation C ---
+# Fichiers de compilation C 
 *.o
 *.out
 *.a
 
-# --- Exécutables générés par le code ---
+# Exécutables générés par le code 
 fork_int
 fork_sigint
 fork_string
