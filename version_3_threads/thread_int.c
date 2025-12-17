@@ -50,49 +50,45 @@ void *producteur(void *arg) {
 
     srand(time(NULL)); // Init de l'aléatoire pour ce thread
 
-    // SETUP COMMUNICANT
-    // -------------------------
-    // Le producteur crée le tube nommé (cf. Slide 74)
+    // SETUP COMMUNIQUANT: prépare le tube FIFO et le buffer pour recevoir des messages externes
+    // Le producteur crée le tube nommé (Slide 74)
     mkfifo("/tmp/pipe_prod", 0666); 
     
-    // Ouverture en lecture NON BLOQUANTE (cf. TP 2.2)
+    // Ouverture en lecture NON BLOQUANTE (TP 2.2)
     // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
     int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
     char buffer_comm[128];
-    // -------------------------
 
-    for(int i=0; i<20; i++) { // On produit 20 entiers (comme dans le fork)
+    while(1) { // On produit 20 entiers (comme dans le fork)
 
         int x = rand() % 100; // On genere un entier
         
         sem_wait(&mp->s1); // Si s1=0 (pas de place vide), on attend
 
-        // ECOUTE DU COMMUNICANT 
-        // ----------------------------- 
+        // ECOUTE DU COMMUNICANT / Producteur
         // Le programme tente de lire. Renvoie -1 immédiatement si vide (grâce à O_NONBLOCK)
         int lu = read(fd_comm, buffer_comm, 128);
-            
+        
         if (lu > 0) {
             buffer_comm[lu] = '\0'; // On termine la chaîne proprement
-                
+            
             // Gestion de l'arrêt
             if (strcmp(buffer_comm, "stop") == 0) {
                 printf("[Producteur] Ordre STOP reçu. Arrêt immédiat.\n");
                 exit(0); 
             } else {
                 // Conversion de la chaîne reçue en entier pour l'injecter
-                int val_forcee = atoi(buffer_comm);
-                printf("[Producteur] Valeur forcée reçue du communicant : %d\n", val_forcee);
-                    
+                int val = atoi(buffer_comm);
+                printf("[Producteur] Valeur reçue du communicant : %d\n", val);
+                
                 // On écrase la valeur aléatoire par celle du communicant
-                x = val_forcee; 
+                x = val; 
             }
         }
-        // ----------------------------- 
         
         mp->messages[mp->in] = x; // On écrit le nombre
         
-        printf("Producteur (Thread): J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
+        printf("[Producteur: thread_int] J'ai écrit %d dans l'emplacement %d\n", x, mp->in);
 
         mp->in = (mp->in + 1) % N; // Gestion circulaire de l'index
 
@@ -107,13 +103,42 @@ void *producteur(void *arg) {
 void *consommateur(void *arg) {
     info_partagee *mp = (info_partagee *)arg;
 
-    for(int i=0; i<20; i++) { // On consomme exactement 20 fois
+    // SETUP COMMUNIQUANT: prépare le tube FIFO et le buffer pour recevoir des messages externes
+    // Le producteur crée le tube nommé (Slide 74)
+    mkfifo("/tmp/pipe_cons", 0666); 
+    
+    // Ouverture en lecture NON BLOQUANTE (TP 2.2)
+    // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
+    int fd_comm = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK); 
+    char buffer_comm[128];
         
+    while(1) { // On consomme exactement 20 fois
+        
+        // ECOUTE DU COMMUNICANT / Consommateur
+        // Le consommateur vérifie s'il a reçu un ordre
+        int lu = read(fd_comm, buffer_comm, 128);
+        
+        if (lu > 0) {
+            buffer_comm[lu] = '\0'; // Sécurité chaîne C
+            
+            if (strcmp(buffer_comm, "stop") == 0) {
+                printf("\n[Consommateur] Ordre STOP reçu. Arrêt des opérations.\n");
+                
+                // On tue le fils pour ne pas laisser de processus orphelin
+                // kill(0, SIGKILL) envoie le signal à tout le groupe de processus
+                kill(0, SIGKILL); 
+                exit(0);
+            } else {
+                // Si ce n'est pas stop, c'est un message à afficher (Consigne : "c [string]")
+                printf("[Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_comm);
+            }
+        }
+
         sem_wait(&mp->s2); // Si s2=0 (pas de message), on attend
 
         int y = mp->messages[mp->out]; // On lit la valeur
 
-        printf("\t\tConsommateur (Thread): J'ai lu le nombre %d dans l'emplacement %d\n", y, mp->out);
+        printf("[Consommateur: thread_int] J'ai lu %d dans l'emplacement %d\n", y, mp->out);
 
         mp->out = (mp->out + 1) % N; // Gestion circulaire
 

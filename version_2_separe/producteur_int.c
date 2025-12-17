@@ -58,49 +58,45 @@ int main(){
 
     srand(time(NULL) ^ getpid()); //Pour l'aléatoire
 
-    // SETUP COMMUNICANT
-    // -------------------------
-    // Le producteur crée le tube nommé (cf. Slide 74)
+    // SETUP COMMUNIQUANT: prépare le tube FIFO et le buffer pour recevoir des messages externes
+    // Le producteur crée le tube nommé (Slide 74)
     mkfifo("/tmp/pipe_prod", 0666); 
     
-    // Ouverture en lecture NON BLOQUANTE (cf. TP 2.2)
+    // Ouverture en lecture NON BLOQUANTE (TP 2.2)
     // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
     int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
     char buffer_comm[128];
-    // -------------------------
 
     //Process producteur
-    for(int i=0;i<20;i++){ //On créer 20 nombres à travers une boucle for (le producteur produit 20 entiers)
+    while(1){ //On créer 20 nombres à travers une boucle for (le producteur produit 20 entiers)
 
         int x = rand() % 100; //On se genere ici un entier entre 0 et 99
         sem_wait(s1); //Si s1=0, le producteur dort jusqu'à qu'une place se libere dans la file
 
-        // ECOUTE DU COMMUNICANT 
-        // ----------------------------- 
+        // ECOUTE DU COMMUNICANT / Producteur
         // Le programme tente de lire. Renvoie -1 immédiatement si vide (grâce à O_NONBLOCK)
         int lu = read(fd_comm, buffer_comm, 128);
-            
+        
         if (lu > 0) {
             buffer_comm[lu] = '\0'; // On termine la chaîne proprement
-                
+            
             // Gestion de l'arrêt
             if (strcmp(buffer_comm, "stop") == 0) {
                 printf("[Producteur] Ordre STOP reçu. Arrêt immédiat.\n");
                 exit(0); 
             } else {
                 // Conversion de la chaîne reçue en entier pour l'injecter
-                int val_forcee = atoi(buffer_comm);
-                printf("[Producteur] Valeur forcée reçue du communicant : %d\n", val_forcee);
-                    
+                int val = atoi(buffer_comm);
+                printf("[Producteur] Valeur reçue du communicant : %d\n", val);
+                
                 // On écrase la valeur aléatoire par celle du communicant
-                x = val_forcee; 
+                x = val; 
             }
-        }
-        // -----------------------------       
+        }       
     
         mp->messages[mp->in]=x; //On met le nombre x généré à l'indice "mp->in" 
         
-        printf("Producteur: J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
+        printf("[Producteur: prod_int] J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
 
         mp->in=(mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
                                  // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position

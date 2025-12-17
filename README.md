@@ -60,4 +60,4 @@ p stop : Arrête proprement le Producteur.
 
 c stop : Arrête proprement le Consommateur.
 
-quit : Quitte le communicant seulement.
+ctrl + c : Quitte le communicant seulement.

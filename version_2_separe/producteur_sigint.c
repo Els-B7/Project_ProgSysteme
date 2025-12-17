@@ -23,7 +23,7 @@
 
 //Structure qui va définir l'info partagée
 typedef struct {
-    int messages[N]; //on se restreint à un tableau de 10 entier 
+    char messages[N][128]; //on se restreint à un tableau de 10 entier 
     int in; //indice ou le producteur va écrire
     int out; //indicé ou le consommateur va lire
     int arret; //nouveau flag pour signaler l'arrêt aux 2 processus
@@ -83,9 +83,22 @@ int main(){
 
     srand(time(NULL) ^ getpid()); //Pour l'aléatoire
 
-    //Process producteur
-    for(int i=0;i<20;i++){ //On créer 20 nombres à travers une boucle for (le producteur produit 20 entiers)
+    // SETUP COMMUNICANT / Producteur
+    // Le producteur crée le tube nommé (Slide 74)
+    mkfifo("/tmp/pipe_prod", 0666); 
+    
+    // Ouverture en lecture NON BLOQUANTE (TP 2.2)
+    // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
+    int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK);
+    char buffer_comm[128];
 
+    //Process producteur
+    while(1){ 
+
+        // On prépare un message par défaut dans un buffer temporaire
+        char buffer_temp[128];
+        sprintf(buffer_temp, "Projet Systeme", mp->in);
+        
         // Avant d'attendre, on regarde si l'autre a demandé l'arrêt
         if (mp->arret == 1) {
             printf("Producteur: L'autre processus a quitté via Ctrl+C. Je m'arrête.\n");
@@ -95,11 +108,30 @@ int main(){
         int x = rand() % 100; //On se genere ici un entier entre 0 et 99
         sem_wait(s1); //Si s1=0, le producteur dort jusqu'à qu'une place se libere dans la file
         
+        // ECOUTE DU COMMUNICANT / Producteur
+        int lu = read(fd_comm, buffer_comm, 128);
+        
+        if (lu > 0) {
+            buffer_comm[lu] = '\0'; // Sécurité
+            
+            if (strcmp(buffer_comm, "stop") == 0) {
+                printf("[Producteur] Ordre STOP reçu. Arrêt.\n");
+                exit(0);
+            } else {
+                // On remplace le message généré par celui du communicant
+                printf("[Producteur] Remplacement du message par : '%s'\n", buffer_comm);
+                
+                // On copie le message du communicant dans le buffer qui sera envoyé
+                strcpy(buffer_temp, buffer_comm); 
+            }
+        }
+
         // Après le réveil, on vérifie si on a été réveillé pour quitter
         if (mp->arret == 1) break;
 
-        mp->messages[mp->in]=x; //On met le nombre x généré à l'indice "mp->in" 
-        printf("Producteur: J'ai écrit le nombre %d dans l'emplacement %d\n", x, mp->in);
+        strcpy(mp->messages[mp->in], buffer_temp);
+        printf("[Producteur] J'ai écrit le message '%s' à l'emplacement %d\n", mp->messages[mp->in], mp->in);
+        
 
         mp->in=(mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
                                  // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position
