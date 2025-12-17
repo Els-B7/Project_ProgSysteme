@@ -59,28 +59,25 @@ int main(){
 
     if (s1 == SEM_FAILED || s2 == SEM_FAILED) { perror("Erreur sem_open"); exit(1); }
 
-    // SETUP COMMUNICANT
-    // -------------------------
-    // Le producteur crée le tube nommé (cf. Slide 74)
+    // SETUP COMMUNICANT / Producteur
+    // Le producteur crée le tube nommé (Slide 74)
     mkfifo("/tmp/pipe_prod", 0666); 
     
-    // Ouverture en lecture NON BLOQUANTE (cf. TP 2.2)
+    // Ouverture en lecture NON BLOQUANTE (TP 2.2)
     // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
     int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
     char buffer_comm[128];
-    // -------------------------
 
     //Process producteur
-    for(int i=0;i<20;i++){ //On créer 20 messages à travers cette boucle for (le producteur produit 20 messages)
+    while(1){ 
 
         // On prépare un message par défaut dans un buffer temporaire
         char buffer_temp[128];
-        sprintf(buffer_temp, "Message_Automatique_%d", i);
+        sprintf(buffer_temp, "Message_Automatique_%d", mp->in);
 
         sem_wait(s1); //Si s1=0, le producteur dort jusqu'à qu'une place se libere dans la file
         
-        // ECOUTE DU COMMUNICANT 
-        // -----------------------------
+        // ECOUTE DU COMMUNICANT / Producteur
         int lu = read(fd_comm, buffer_comm, 128);
         
         if (lu > 0) {
@@ -97,13 +94,12 @@ int main(){
                 strcpy(buffer_temp, buffer_comm); 
             }
         }
-        // -----------------------------
 
         //On utilise strcpy pour copier une chaine de caractere à l'emplacement mp->in
-        strcpy(mp->messages[mp->in], "Je suis le projet de Prog !");
+        strcpy(mp->messages[mp->in], "Projet Systeme");
 
         
-        printf("Producteur: J'ai écrit le message %d à l'emplacement %d\n", i, mp->in);
+        printf("Producteur: J'ai écrit le message à l'emplacement %d\n", mp->in);
 
         mp->in = (mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
                                    // de taille N, lorsqu'on dépasse le dernier élément, on revient à la premiere position

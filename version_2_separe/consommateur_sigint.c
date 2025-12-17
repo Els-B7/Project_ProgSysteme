@@ -20,7 +20,7 @@
 
 //Structure qui va définir l'info partagée (copiée du producteur)
 typedef struct {
-    int messages[N]; 
+    char messages[N][128]; 
     int in; 
     int out; 
     int arret; //Le même flag partagé
@@ -75,9 +75,39 @@ int main(){
 
     if (s1 == SEM_FAILED || s2 == SEM_FAILED) { perror("Erreur sem_open"); exit(1); }
 
-    //Process consommateur
-    for(int i=0;i<20;i++){ //On refait la meme boucle que dans le producteur pour que le consommateur consomme exactement ce qui a été produit
+    // SETUP COMMUNICANT / CONSOMMATEUR 
+    // Le consommateur s'assure que son tube d'écoute existe (Slide 74)
+    mkfifo("/tmp/pipe_cons", 0666);
+    
+    // Le descripteur est ouvert avec O_NONBLOCK (TP 2.2)
+    // Ainsi, le consommateur ne bloque pas s'il n'y a pas de message du communicant
+    int fd_comm = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK);
+    char buffer_comm[128];
 
+
+    //Process consommateur
+    while(1){ 
+        // ECOUTE DU COMMUNICANT / Consommateur
+        // Le consommateur vérifie s'il a reçu un ordre
+        int lu = read(fd_comm, buffer_comm, 128);
+        
+        if (lu > 0) {
+            buffer_comm[lu] = '\0'; // Sécurité chaîne C
+            
+            if (strcmp(buffer_comm, "stop") == 0) {
+                printf("\n[Consommateur] Ordre STOP reçu. Arrêt des opérations.\n");
+                
+                mp->arret = 1;
+                sem_post(s1);
+                sem_post(s2);
+                exit(0);
+
+            } else {
+                // Si ce n'est pas stop, c'est un message à afficher (Consigne : "c [string]")
+                printf("[Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_comm);
+            }
+        }
+        
         // Vérification de l'arrêt
         if (mp->arret == 1) {
             printf("Consommateur: L'autre processus a quitté via Ctrl+C. Je m'arrête.\n");
@@ -92,8 +122,8 @@ int main(){
             break;
         }
 
-        int y = mp->messages[mp->out]; //On va chercher dans la mmap la valeur que le consommateur va lire à l'indice "out"
-        printf("Consommateur: J'ai lu le nombre %d dans l'emplacement %d\n", y, mp->out);
+        char* y = mp->messages[mp->out]; //On va chercher dans la mmap la valeur que le consommateur va lire à l'indice "out"
+        printf("[Consommateur_sigint]: J'ai lu le message %s dans l'emplacement %d\n", y, mp->out);
 
         mp->out=(mp->out +1)%N; //De meme que précedemment on se déplace dans la file et on revient au départ après etre arrivé au bout avec %N
 

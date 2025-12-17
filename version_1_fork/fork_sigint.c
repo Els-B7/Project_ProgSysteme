@@ -50,7 +50,7 @@ int main(){
     info_partagee *mp = mmap(NULL, sizeof(info_partagee), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); //"mp" pour "memoire partagée", plus facile à retenir
 
     //Explication du cours pour la mmap:
-    //La sone mémoire ou sera placé le mappage (NULL= o laise le noyau le faire).
+    //La zone mémoire ou sera placé le mappage (NULL= o laise le noyau le faire).
     //La taille de la zone mémoire
     //La protection d'accès (lecture, écriture, exécution) avec les drapeaux (flags) PROT_NONE, PROT_READ, PROT WRITE
     //Ces flags servent à savoir s'il s'agit d'une protection privée ou partagée.
@@ -76,8 +76,20 @@ int main(){
     sig.sa_handler = routine_pere; //Par défaut on met la routine du père, on aurait pu mettre celle du fils car le programme s'interrompt dans tous les cas
     sigaction(SIGINT, &sig, NULL); //On active l'écoute du Ctrl+C avec sigaction en attendant que l'utilisateur appuie
 
-    if (fork() == 0){ //Process fils (le producteur)
+    // On stocke le PID pour que le père puisse identifier le fils
+    pid_t pid_fils = fork();
+
+    if (pid_fils == 0){ //Process fils (le producteur)
         
+        // SETUP COMMUNIQUANT: prépare le tube FIFO et le buffer pour recevoir des messages externes
+        // Le producteur crée le tube nommé (Slide 74)
+        mkfifo("/tmp/pipe_prod", 0666); 
+        
+        // Ouverture en lecture NON BLOQUANTE (TP 2.2)
+        // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
+        int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
+        char buffer_comm[128];
+
         struct sigaction sig_fils;
         sig_fils.sa_handler = routine_fils;
         sigaction(SIGINT, &sig_fils, NULL);
@@ -85,12 +97,37 @@ int main(){
 
         while(1){ //On boucle à l'infini avec while(1) jusqu'à que l'utilisateur presse Ctrl+C
 
+            // On prépare un message par défaut dans un buffer temporaire
+            char buffer_temp[128];
+            sprintf(buffer_temp, "Projet Systeme (Message %d)", i);
+
             sem_wait(&mp->s1); //Si s1=0, le fils dort jusqu'à qu'une place se libere dans la file
             
-            //On utilise strcpy pour copier une chaine de caractere à l'emplacement mp->in
-            strcpy(mp->messages[mp->in], "Je suis le projet de Prog !");
+            // ECOUTE DU COMMUNICANT / Producteur
+            // On vérifie s'il y a un message prioritaire dans le tube
+            // On lit 127 max pour garder une place pour le \0
+            int lu = read(fd_comm, buffer_comm, 127);
             
-            printf("Fils: J'ai écrit le message %d à l'emplacement %d\n", i, mp->in);
+            if (lu > 0) {
+                buffer_comm[lu] = '\0'; // Sécurité pour finir la chaine
+                
+                if (strcmp(buffer_comm, "stop") == 0) {
+                    printf("[Producteur] Ordre STOP reçu. Arrêt.\n");
+                    close(fd_comm); // On ferme
+                    exit(0);
+                } else {
+                    // On remplace le message généré par celui du communicant
+                    printf("Producteur] Remplacement du message par : '%s'\n", buffer_comm);
+                    
+                    // On copie le message du communicant dans le buffer qui sera envoyé
+                    strcpy(buffer_temp, buffer_comm); 
+                }
+            }
+
+            //On utilise strcpy pour copier une chaine de caractere à l'emplacement mp->in
+            strcpy(mp->messages[mp->in], buffer_temp);
+            
+            printf("[Producteur: fork_sigint] J'ai écrit le message '%s' dans l'emplacement %d\n", buffer_temp, mp->in);
             i++; //On incrémente de 1 le compteur à chaque tour de boucle pour avoir le nombre de messages produit par le fils qui augmente
 
             mp->in = (mp->in + 1) % N; //On incrémente l'indice du tableau d'un 1 sans jamais sortir du tableau
@@ -104,8 +141,42 @@ int main(){
 
     else { //Process pere (le consommateur)
         
+        // SETUP COMMUNICANT / CONSOMMATEUR 
+        // Le consommateur s'assure que son tube d'écoute existe (Slide 74)
+        mkfifo("/tmp/pipe_cons", 0666);
+        
+        // Le descripteur est ouvert avec O_NONBLOCK (TP 2.2)
+        // Ainsi, le consommateur ne bloque pas s'il n'y a pas de message du communicant
+        int fd_comm = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK);
+        char buffer_comm[128];
+
         while(1){ 
             
+            // ECOUTE DU COMMUNICANT / Consommateur
+            // Le consommateur vérifie s'il a reçu un ordre
+            int lu = read(fd_comm, buffer_comm, 127);
+            
+            if (lu > 0) {
+                buffer_comm[lu] = '\0'; // Sécurité chaîne C
+                
+                if (strcmp(buffer_comm, "stop") == 0) {
+                    printf("\n[Consommateur] Ordre STOP reçu. Arrêt des opérations.\n");
+                    
+                    // On tue le fils proprement grâce à son PID stocké
+                    kill(pid_fils, SIGKILL); 
+                    
+                    close(fd_comm);
+                    // Nettoyage avant de partir en urgence
+                    sem_destroy(&mp->s1);
+                    sem_destroy(&mp->s2);
+                    munmap(mp, sizeof(info_partagee));
+                    exit(0);
+                } else {
+                    // Si ce n'est pas stop, c'est un message à afficher (Consigne : "c [string]")
+                    printf("[Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_comm);
+                }
+            }
+
             sem_wait(&mp->s2); //On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le pere se bloque car il n'a plus rien à consommer
 
             //On va chercher dans la mmap le string que le consommateur (le pere) va lire à l'indice "out"
@@ -113,7 +184,7 @@ int main(){
             char y[128];
             strcpy(y, mp->messages[mp->out]); 
 
-            printf("Pere: J'ai lu le message '%s' dans l'emplacement %d\n", y, mp->out);
+            printf("[Consommateur: fork_sigint] J'ai lu le message '%s' dans l'emplacement %d\n", y, mp->out);
 
             mp->out = (mp->out + 1) % N; //De meme que précedemment on se déplace dans la file et on revient au départ après etre arrivé au bout avec %N
 
