@@ -52,13 +52,13 @@ int main(){
 
     if (s1 == SEM_FAILED || s2 == SEM_FAILED) { perror("Erreur sem_open"); exit(1); }
 
-    // SETUP COMMUNIQUANT: prépare le tube FIFO et le buffer pour recevoir des messages externes
-    // Le producteur crée le tube nommé (Slide 74)
-    mkfifo("/tmp/pipe_cons", 0666); 
+    // SETUP COMMUNICANT / CONSOMMATEUR 
+    // Le consommateur s'assure que son tube d'écoute existe (Slide 74)
+    mkfifo("/tmp/pipe_cons", 0666);
     
-    // Ouverture en lecture NON BLOQUANTE (TP 2.2)
-    // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
-    int fd_comm = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK); 
+    // Le descripteur est ouvert avec O_NONBLOCK (TP 2.2)
+    // Ainsi, le consommateur ne bloque pas s'il n'y a pas de message du communicant
+    int fd_comm = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK);
     char buffer_comm[128];
 
     //Process consommateur

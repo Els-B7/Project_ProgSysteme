@@ -120,13 +120,13 @@ int main(){
     }
     else{ //Process pere (le consommateur)
 
-        // SETUP COMMUNIQUANT: prépare le tube FIFO et le buffer pour recevoir des messages externes
-        // Le producteur crée le tube nommé (Slide 74)
-        mkfifo("/tmp/pipe_cons", 0666); 
+       // SETUP COMMUNICANT / CONSOMMATEUR 
+        // Le consommateur s'assure que son tube d'écoute existe (Slide 74)
+        mkfifo("/tmp/pipe_cons", 0666);
         
-        // Ouverture en lecture NON BLOQUANTE (TP 2.2)
-        // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
-        int fd_comm = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK); 
+        // Le descripteur est ouvert avec O_NONBLOCK (TP 2.2)
+        // Ainsi, le consommateur ne bloque pas s'il n'y a pas de message du communicant
+        int fd_comm = open("/tmp/pipe_cons", O_RDONLY | O_NONBLOCK);
         char buffer_comm[128];
 
         while(1){ 
@@ -155,7 +155,6 @@ int main(){
                     printf("[Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_comm);
                 }
             }
-            // -----------------------------
 
             sem_wait(&mp->s2); //On décremente cette fois s2. Si s2 vaut 0 alors la file est vide donc le pere se bloque car il n'a plus rien à consommer
 
