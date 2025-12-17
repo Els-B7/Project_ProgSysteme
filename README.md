@@ -1,6 +1,7 @@
 # Exécution des Versions
 
 1. Version Processus (Fork)
+
 Le père et le fils partagent une mémoire anonyme.
 
 Version Entiers : ./fork_int
@@ -10,6 +11,7 @@ Version Strings : ./fork_string
 Version Signal : ./fork_sigint (Faites Ctrl+C pour voir qui intercepte le signal).
 
 2. Version Threads (Processus Légers)
+
 Les threads partagent la mémoire globale du processus.
 
 Version Entiers : ./thread_int
@@ -19,6 +21,7 @@ Version Strings : ./thread_string
 Version Signal : ./thread_sigint
 
 3. Version Processus Séparés (Indépendants)
+
 Nécessite deux terminaux. Ces programmes utilisent la mémoire partagée nommée (shm_open) et des sémaphores nommés.
 Pour les Entiers :
 
@@ -39,6 +42,7 @@ Terminal 1 : ./consommateur_sigint
 Terminal 2 : ./producteur_sigint
 
 4. Utilisation du Communicant (Télécommande)
+
 Le programme communicant permet d'envoyer des ordres aux producteurs et consommateurs en cours d'exécution (quelle que soit la version lancée : Fork, Thread ou Séparé).
 
 Lancer d'abord une version du projet (ex: ./fork_string) dans un Terminal 1.
