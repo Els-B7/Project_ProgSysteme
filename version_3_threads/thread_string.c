@@ -119,7 +119,7 @@ void *consommateur(void *arg) {
                 exit(0);
             } else {
                 // Si ce n'est pas stop, c'est un message à afficher (Consigne : "c [string]")
-                printf("[Pere/Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_cons);
+                printf("[Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_cons);
             }
         }
 

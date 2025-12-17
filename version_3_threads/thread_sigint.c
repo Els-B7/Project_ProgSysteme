@@ -34,7 +34,7 @@ void interception_signal(int sig) {
     if (pthread_equal(pthread_self(), thread_principal_id)) {
         printf("\n\n[SIGNAL] C'est le PROCESSUS PRINCIPAL (Main) qui a intercepté le signal ! On arrête tout.\n");
     } else {
-        printf("\n\n[SIGNAL] C'est un THREAD OUVRIER (Prod ou Cons) qui a intercepté le signal ! Message différent !\n");
+        printf("\n\n[SIGNAL] C'est un THREAD OUVRIER (Prod ou Cons) qui a intercepté le signal !\n");
     }
     // On quitte proprement (exit ferme tout le processus)
     exit(0);
@@ -85,7 +85,7 @@ void *producteur(void *arg) {
         // On copie le string dans la mémoire partagée
         strcpy(mp->messages[mp->in], buffer_temp); 
         
-        printf("Producteur: thread_sigint] J'ai écrit le message '%s' dans l'emplacement %d\n", buffer_temp, mp->in);
+        printf("[Producteur: thread_sigint] J'ai écrit le message '%s' dans l'emplacement %d\n", buffer_temp, mp->in);
 
         mp->in = (mp->in + 1) % N; // Gestion circulaire de l'index
 
@@ -127,7 +127,7 @@ void *consommateur(void *arg) {
                 exit(0);
             } else {
                 // Si ce n'est pas stop, c'est un message à afficher (Consigne : "c [string]")
-                printf("[Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_cons);
+                printf("\t[Consommateur] MESSAGE DU COMMUNICANT : %s\n", buffer_cons);
             }
         }
 
@@ -135,7 +135,7 @@ void *consommateur(void *arg) {
 
         // On lit la valeur (chaine de caractères)
         // On affiche directement le contenu de la case mémoire
-        printf("\t\tConsommateur: thread_sigint: J'ai lu le message '%s'à l'emplacement %d\n", mp->messages[mp->out], mp->out);
+        printf("[Consommateur: thread_sigint] J'ai lu le message '%s'à l'emplacement %d\n", mp->messages[mp->out], mp->out);
 
         mp->out = (mp->out + 1) % N; // Gestion circulaire
 
