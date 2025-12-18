@@ -1,20 +1,28 @@
-//Toutes les libraires dont l'on aura besoin:
-#define _GNU_SOURCE
+#define _GNU_SOURCE // Active certaines extensions GNU pour garantir l'accès à certaines 
+// fonctionnalités systeme
+
+//Toutes les libraires dont l'on aura besoin: 
+
+// Librairies de base UNIX (fork, wait, appels POSIX...)
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <signal.h> // pour sigaction, kill...
-#include <semaphore.h>
-#include <sys/mman.h>
+
+#include <signal.h> // Gestion des signaux (SIGINT, KILL...)
+
+#include <semaphore.h> // Pour la synchronisation des accès
+#include <sys/mman.h> // Pour la mémoire partagé entre pere et fils
+
 #include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
 #include <sys/stat.h> // Pour mkfifo
+
 #include <string.h>   // Pour strcmp
 #include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
 
-// On garde la même constante que dans le fork
-#define N 10 
+#define N 10 // Taille du buffer circulaire., 10 c'est arbitraire on aurait pu mettre 5
+//Buffer = zone de mémoire qui sert à stocker temporairement des données (tableau, liste chainé...)
 
 // Structure identique à la version fork mais adaptée pour des strings
 // Les threads partagent cette structure via une variable globale ou un pointeur

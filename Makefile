@@ -1,10 +1,10 @@
-# --- VARIABLES DE COMPILATION ---
+# VARIABLES DE COMPILATION 
 CC = gcc
 # -pthread est nécessaire pour la compilation et l'édition de liens avec les threads POSIX
 CFLAGS = -Wall -Wextra -g -I. -pthread -D_GNU_SOURCE
 LDFLAGS = -lrt -pthread
 
-# --- NOMS DES EXÉCUTABLES ---
+# NOMS DES EXÉCUTABLES
 
 # Version 1 : Fork
 EXEC_FORK_INT = fork_int
@@ -29,7 +29,7 @@ EXEC_THREAD_SIGINT = thread_sigint
 # Communicant
 EXEC_COMM = communicant_exec
 
-# --- CIBLE PRINCIPALE (TOUT COMPILER) ---
+# CIBLE PRINCIPALE (TOUT COMPILER)
 all: $(EXEC_FORK_INT) $(EXEC_FORK_STRING) $(EXEC_FORK_SIGINT) \
      $(EXEC_PRODUCTEUR_INT) $(EXEC_CONSOMMATEUR_INT) \
      $(EXEC_PRODUCTEUR_STRING) $(EXEC_CONSOMMATEUR_STRING) \
@@ -37,7 +37,7 @@ all: $(EXEC_FORK_INT) $(EXEC_FORK_STRING) $(EXEC_FORK_SIGINT) \
      $(EXEC_THREAD_INT) $(EXEC_THREAD_STRING) $(EXEC_THREAD_SIGINT) \
      $(EXEC_COMM)
 
-# --- VERSION 1 : FORK ---
+# VERSION 1 : FORK
 $(EXEC_FORK_INT): version_1_fork/fork_int.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
@@ -47,7 +47,7 @@ $(EXEC_FORK_STRING): version_1_fork/fork_string.c
 $(EXEC_FORK_SIGINT): version_1_fork/fork_sigint.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
-# --- VERSION 2 : SÉPARÉS ---
+# VERSION 2 : SÉPARÉS 
 # Version Entiers
 $(EXEC_PRODUCTEUR_INT): version_2_separe/producteur_int.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
@@ -69,7 +69,7 @@ $(EXEC_PRODUCTEUR_SIGINT): version_2_separe/producteur_sigint.c
 $(EXEC_CONSOMMATEUR_SIGINT): version_2_separe/consommateur_sigint.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
-# --- VERSION 3 : THREADS ---
+# VERSION 3 : THREADS 
 $(EXEC_THREAD_INT): version_3_threads/thread_int.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
@@ -79,11 +79,11 @@ $(EXEC_THREAD_STRING): version_3_threads/thread_string.c
 $(EXEC_THREAD_SIGINT): version_3_threads/thread_sigint.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
-# --- COMMUNICANT ---
+# COMMUNICANT 
 $(EXEC_COMM): communicant/communicant.c
 	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
 
-# --- NETTOYAGE ---
+# NETTOYAGE
 clean:
 	rm -f *.o \
           $(EXEC_FORK_INT) $(EXEC_FORK_STRING) $(EXEC_FORK_SIGINT) \

@@ -1,19 +1,28 @@
-//Toutes les libraires dont l'on aura besoin:
-#define _GNU_SOURCE
+#define _GNU_SOURCE // Active certaines extensions GNU pour garantir l'accès à certaines 
+// fonctionnalités systeme
+
+//Toutes les libraires dont l'on aura besoin: 
+
+// Librairies de base UNIX (fork, wait, appels POSIX...)
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <signal.h> // pour sigaction, kill...
-#include <semaphore.h>
-#include <sys/mman.h>
+
+#include <signal.h> // Gestion des signaux (SIGINT, KILL...)
+
+#include <semaphore.h> // Pour la synchronisation des accès
+#include <sys/mman.h> // Pour la mémoire partagé entre pere et fils
+
 #include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
 #include <sys/stat.h> // Pour mkfifo
+
 #include <string.h>   // Pour strcmp
 #include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
 
-#define N 10 //le nombre de message de la file, qu'on va utiliser dans le tableau
+#define N 10 // Taille du buffer circulaire., 10 c'est arbitraire on aurait pu mettre 5
+//Buffer = zone de mémoire qui sert à stocker temporairement des données (tableau, liste chainé...)
 
 //Structure qui va définir l'info partagée par le producteur au consommateur
 typedef struct {
@@ -47,7 +56,8 @@ void routine_fils(int code) { //Routine exécutée quand le fils reçoit SIGINT
 int main(){
 
     //On utilise une mmap pour avoir une zone mémoire partagée anonyme entre le processus fils et le pere
-    info_partagee *mp = mmap(NULL, sizeof(info_partagee), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); //"mp" pour "memoire partagée", plus facile à retenir
+    info_partagee *mp = mmap(NULL, sizeof(info_partagee), PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0); 
+    //"mp" pour "memoire partagée", plus facile à retenir
 
     //Explication du cours pour la mmap:
     //La zone mémoire ou sera placé le mappage (NULL= o laise le noyau le faire).

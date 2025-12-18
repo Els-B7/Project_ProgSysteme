@@ -1,28 +1,37 @@
-//Toutes les libraires dont l'on aura besoin:
-#define _GNU_SOURCE
+#define _GNU_SOURCE // Active certaines extensions GNU pour garantir l'accès à certaines 
+// fonctionnalités systeme
+
+//Toutes les libraires dont l'on aura besoin: 
+
+// Librairies de base UNIX (fork, wait, appels POSIX...)
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <signal.h> // pour sigaction, kill...
-#include <semaphore.h>
-#include <sys/mman.h>
+
+#include <signal.h> // Gestion des signaux (SIGINT, KILL...)
+
+#include <semaphore.h> // Pour la synchronisation des accès
+#include <sys/mman.h> // Pour la mémoire partagé entre pere et fils
+
 #include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
 #include <sys/stat.h> // Pour mkfifo
+
 #include <string.h>   // Pour strcmp
 #include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
 
-#define N 10 // Le nombre d'entiers qu'on va utiliser dans le tableau, 10 c'est arbitraire on aurait pu mettre 5
+#define N 10 // Taille du buffer circulaire., 10 c'est arbitraire on aurait pu mettre 5
 
-//Structure qui va définir l'info partagée par le producteur au consommateur
+// Structure qui va définir l'info partagée par le producteur au consommateur
+// File circulaire synchronisée par deux sémaphores classiques producteur/consommateur
 typedef struct {
     int messages[N]; //on se restreint à un tableau de 10 entier 
     int in; //indice ou le producteur va écrire
-    int out; //indicé ou le consommateur va lire
+    int out; //indice ou le consommateur va lire
     //Nos 2 sémaphores s1 et s2:
-    sem_t s1; //Semaphore pour les emplacements vides
-    sem_t s2; //Semaphore pour les emplacements pleins
+    sem_t s1; //Semaphore pour les emplacements vides = nb cases libres
+    sem_t s2; //Semaphore pour les emplacements pleins = nb cases pleines
 }info_partagee;
 
 //Maintenant on va se baser sur l'explication proposée dans le cours
@@ -55,6 +64,7 @@ int main(){
     mp->out=0;
 
     //On initialise ensuite les sémaphores avec la fonction sem_init
+    // pshared = 1 sémaphore partagé entre processus
     sem_init(&mp->s1, 1, N); //On initialise s1 à N car les 10 emplacement de la file sont vides 
     sem_init(&mp->s2, 1, 0); //On initialise après s2 à 0 car la file est vide au départ (0 place pleine)
 
@@ -132,7 +142,9 @@ int main(){
                     printf("\n[Consommateur] Ordre STOP reçu. Arrêt des opérations.\n");
                     
                     // On tue le fils pour ne pas laisser de processus orphelin
-                    // kill(0, SIGKILL) envoie le signal à tout le groupe de processus
+                    // kill() envoie le signal à un ou plusieurs processus
+                    // kill(0, SIGKILL) envoie le signal à TOUS les processus du même groupe
+                    // SIGKILL force l’arrêt immédiat d’un processus, sans lui laisser la possibilité de se nettoyer.
                     kill(0, SIGKILL); 
                     exit(0);
                 } else {

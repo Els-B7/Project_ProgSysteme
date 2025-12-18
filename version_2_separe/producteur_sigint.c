@@ -1,20 +1,28 @@
-// Lancer dans 2 terminales les programmes separrement 
-//Toutes les libraires dont l'on aura besoin:
-#define _GNU_SOURCE
+#define _GNU_SOURCE // Active certaines extensions GNU pour garantir l'accès à certaines 
+// fonctionnalités systeme
+
+//Toutes les libraires dont l'on aura besoin: 
+
+// Librairies de base UNIX (fork, wait, appels POSIX...)
 #include <sys/wait.h>
 #include <sys/types.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <signal.h> // pour sigaction, kill...
-#include <semaphore.h>
-#include <sys/mman.h>
+
+#include <signal.h> // Gestion des signaux (SIGINT, KILL...)
+
+#include <semaphore.h> // Pour la synchronisation des accès
+#include <sys/mman.h> // Pour la mémoire partagé entre pere et fils
+
 #include <fcntl.h>    // Pour O_NONBLOCK, O_RDONLY
 #include <sys/stat.h> // Pour mkfifo
+
 #include <string.h>   // Pour strcmp
 #include <stdlib.h>   // Pour atoi (version int)
 #include <time.h>
 
-#define N 10 //le nombre d'entiers qu'on va utiliser dans le tableau
+#define N 10 // Taille du buffer circulaire., 10 c'est arbitraire on aurait pu mettre 5
+//Buffer = zone de mémoire qui sert à stocker temporairement des données (tableau, liste chainé...)
 
 // Noms pour identifier les ressources (Obligatoire car les processus sont séparés)
 #define SHM_NAME "/memoire_partagee_projet"
@@ -116,7 +124,7 @@ int main(){
             
             if (strcmp(buffer_comm, "stop") == 0) {
                 printf("[Producteur] Ordre STOP reçu. Arrêt.\n");
-                exit(0);
+                break;
             } else {
                 // On remplace le message généré par celui du communicant
                 printf("[Producteur] Remplacement du message par : '%s'\n", buffer_comm);
@@ -140,12 +148,13 @@ int main(){
         sleep(1); //On fait dormir le producteur 1 sec par précaution
     }
 
-    // Nettoyage à la fin normale de la boucle
-    sem_close(s1);
-    sem_close(s2);
-    munmap(mp, sizeof(info_partagee));
-    // On ne fait pas unlink ici, on laisse le producteur détruire le fichier final
+    // On laisse l'appel système return 0 faire le ménage local (le noyau ferme automatiquement 
+    // les descripteurs et libère la RAM virtuelle du processus).
+    // On délègue la responsabilité du nettoyage global (unlink) au processus Consommateur.
+    // Raison : Ces fonctions détruisent les noms dans le système de fichiers (/dev/shm).
+    // Si on les appelle alors que le Consommateur est encore connecté, on risque de couper l'accès
+    // brutalement et de causer des erreurs chez lui.
     
-    printf("Producteur terminé.\n");
+    printf("[Producteur] Terminé.\n");
     return 0;
 }
