@@ -24,7 +24,12 @@
 #define N 10 // Taille du buffer circulaire., 10 c'est arbitraire on aurait pu mettre 5
 //Buffer = zone de mémoire qui sert à stocker temporairement des données (tableau, liste chainé...)
 
+
 // Noms pour identifier les ressources (Obligatoire car les processus sont séparés)
+// Contrairement aux threads ou à fork() où la mémoire est héritée, ici les processus sont indépendants.
+// On définit donc des "clés" uniques (sous forme de chaînes commençant par '/') pour que les deux programmes
+// puissent se donner rendez-vous sur la même ressource physique gérée par le noyau.
+// Ces noms correspondent à des fichiers virtuels créés dans /dev/shm/ (mémoire) et /dev/sem/ (sémaphores).
 #define SHM_NAME "/memoire_partagee_projet"
 #define SEM_S1_NAME "/sem_vide_s1" 
 #define SEM_S2_NAME "/sem_plein_s2"
