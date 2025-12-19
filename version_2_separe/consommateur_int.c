@@ -47,9 +47,10 @@ int main(){
     // Cela permet de laisser le temps au producteur de créer les ressources (shm/sem).
     sleep(1);
 
-    //On ouvre la zone mémoire existante
-    // On demande au noyau l'accès à l'objet mémoire partagée identifié par SHM_NAME.
-    // L'absence de O_CREAT signifie que l'appel échouera si le producteur ne l'a pas encore créée.
+    // [difference avec fork] shm_open au lieu de mmap(ANONYMOUS)
+    // Dans le fork, le fils héritait de la mémoire du père.
+    // Ici, les terminaux ne se connaissent pas. Ils doivent utiliser un NOM ("/memoire...")
+    // pour se retrouver dans la RAM du système (/dev/shm).
     int fd = shm_open(SHM_NAME, O_RDWR, 0644);
     if (fd == -1) { 
         perror("Erreur shm_open (Lance le producteur d'abord !)"); 
@@ -68,7 +69,7 @@ int main(){
     // On ferme le descripteur de fichier car le mapping mémoire est actif et suffit pour accéder aux données.
     close(fd);
 
-    //On ouvre les sémaphores existants
+    // [difference avec le fork] On ouvre les sémaphores existants
     // On récupère les références vers les sémaphores nommés via le système de fichiers virtuel.
     // Le noyau connecte ce processus aux compteurs de synchronisation déjà initialisés par le producteur.
     sem_t *s1 = sem_open(SEM_S1_NAME, 0);

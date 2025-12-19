@@ -43,12 +43,15 @@ typedef struct {
 
 int main(){
 
-    //On utilise shm_open pour créer une zone mémoire nommée (au lieu de MAP_ANONYMOUS du fork)
-    //Explication du cours : shm_open crée un objet mémoire partagée POSIX
-    // On demande au noyau de créer (O_CREAT) ou d'ouvrir un objet mémoire partagée identifié par un nom unique.
-    // Contrairement à malloc qui alloue sur le tas du processus, cet objet existe dans le système globalement.
-    int fd = shm_open(SHM_NAME, O_CREAT | O_RDWR, 0644);
-    if (fd == -1) { perror("Erreur shm_open"); exit(1); }
+    // [difference avec fork] shm_open au lieu de mmap(ANONYMOUS)
+    // Dans le fork, le fils héritait de la mémoire du père.
+    // Ici, les terminaux ne se connaissent pas. Ils doivent utiliser un NOM ("/memoire...")
+    // pour se retrouver dans la RAM du système (/dev/shm).
+    int fd = shm_open(SHM_NAME, O_RDWR, 0644);
+    if (fd == -1) { 
+        perror("Erreur shm_open"); 
+        exit(1); 
+    }
 
     //La taille de la zone mémoire
     // On appelle ftruncate pour définir la taille physique de l'objet mémoire partagée.
@@ -74,9 +77,10 @@ int main(){
     mp->in=0;
     mp->out=0;
 
-    //On initialise ensuite les sémaphores avec la fonction sem_open (version nommée de sem_init)
-    // On demande au noyau d'ouvrir les sémaphores nommés.
-    // Contrairement à sem_init (pour threads), sem_open permet de synchroniser des processus distincts via le système de fichiers virtuel.
+    // [difference avec le fork] sem_open au lieu de sem_init
+    // On ne peut pas initialiser une variable mémoire (sem_init) car l'autre processus 
+    // ne peut pas lire notre adresse mémoire.
+    // On doit ouvrir un fichier sémaphore nommé via le système.
     sem_t *s1 = sem_open(SEM_S1_NAME, O_CREAT, 0644, N); //On initialise s1 à N car les 10 emplacement de la file sont vides 
     sem_t *s2 = sem_open(SEM_S2_NAME, O_CREAT, 0644, 0); //On initialise après s2 à 0 car la file est vide au départ (0 place pleine)
 

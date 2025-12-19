@@ -75,8 +75,10 @@ int main(){
     printf("[Consommateur] Tentative de connexion dans 1 seconde...\n");
     sleep(1);
 
-    //On ouvre la zone mémoire existante
-    // On tente d'ouvrir l'objet mémoire partagée créé par le producteur.
+    // [difference avec fork] shm_open au lieu de mmap(ANONYMOUS)
+    // Dans le fork, le fils héritait de la mémoire du père.
+    // Ici, les terminaux ne se connaissent pas. Ils doivent utiliser un NOM ("/memoire...")
+    // pour se retrouver dans la RAM du système (/dev/shm).
     int fd = shm_open(SHM_NAME, O_RDWR, 0644);
     if (fd == -1) { 
         perror("Erreur shm_open (Lance le producteur d'abord !)"); 
@@ -94,7 +96,7 @@ int main(){
     }
     close(fd);
 
-    //On ouvre les sémaphores existants
+    // [difference avec le fork] On ouvre les sémaphores existants
     // On récupère les références vers les sémaphores nommés via le système de fichiers virtuel.
     s1 = sem_open(SEM_S1_NAME, 0);
     s2 = sem_open(SEM_S2_NAME, 0);

@@ -46,9 +46,10 @@ int main(){
     // On met le processus en sommeil pour 1 seconde pour laisser le temps au producteur de s'initialiser.
     sleep(1);
 
-    //On ouvre la zone mémoire existante
-    // On demande au noyau d'accéder à l'objet mémoire partagée déjà créé par le producteur.
-    // L'absence de O_CREAT signifie que si l'objet n'existe pas, l'appel échoue immédiatement.
+    // [difference avec fork] shm_open au lieu de mmap(ANONYMOUS)
+    // Dans le fork, le fils héritait de la mémoire du père.
+    // Ici, les terminaux ne se connaissent pas. Ils doivent utiliser un NOM ("/memoire...")
+    // pour se retrouver dans la RAM du système (/dev/shm).
     int fd = shm_open(SHM_NAME, O_RDWR, 0644);
     if (fd == -1) { 
         perror("Erreur shm_open (Lance le producteur d'abord !)"); 
@@ -67,7 +68,7 @@ int main(){
     // On libère le descripteur de fichier car le mapping mémoire est maintenant actif.
     close(fd);
 
-    //On ouvre les sémaphores existants
+    //[difference avec le fork] On ouvre les sémaphores existants
     // On se connecte aux sémaphores nommés créés par le producteur via le système de fichiers virtuel.
     // Le 2ème argument '0' indique qu'on ne cherche pas à créer, mais juste à ouvrir.
     sem_t *s1 = sem_open(SEM_S1_NAME, 0);

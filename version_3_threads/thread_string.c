@@ -35,9 +35,11 @@ typedef struct {
     sem_t s2; // Emplacements pleins
 } info_partagee;
 
-// Variable globale : Les threads partagent naturellement la mémoire du processus.
-// Pas besoin de mmap ici.
-info_partagee donnee_partagee; 
+// [difference avec fork] Mémoire Partagée Automatique
+// Contrairement au Fork où il faut faire un mmap pour partager de la mémoire,
+// ici les Threads vivent dans le même processus. Ils voient tous les deux cette variable globale.
+// C'est plus simple, mais si un thread corrompt la mémoire, tout plante.
+info_partagee donnee_partagee;
 
 // Fonction du PRODUCTEUR (équivalent du if(fork()==0)) 
 void *producteur(void *arg) {
@@ -153,17 +155,20 @@ int main() {
     mp->in = 0;
     mp->out = 0;
 
-    // Initialisation des sémaphores (sem_init)
-    // Attention : le 2ème paramètre est 0 car on partage entre threads du même processus
-    sem_init(&mp->s1, 0, N); // N places vides au début
-    sem_init(&mp->s2, 0, 0); // 0 place pleine au début
+    // [difference avec le fork] Initialisation Sémaphore (Le paramètre '0')
+    // Dans le fork, on mettait '1' (partagé entre processus).
+    // Ici on met '0' pour dire "partagé entre threads du même processus".
+    sem_init(&mp->s1, 0, N); 
+    sem_init(&mp->s2, 0, 0);
 
     // Création des threads (Identifiants)
     pthread_t thread_prod, thread_cons;
 
-    // Lancement des threads (équivalent des fork)
-    // On passe l'adresse de 'donnee_partagee' en argument
+    // [difference avec le fork] 
+    // Au lieu de fork() qui clone tout le processus (lourd, "Photocopie"),
+    // pthread_create lance juste une fonction en parallèle dans le même espace mémoire.
     if (pthread_create(&thread_prod, NULL, producteur, (void*)mp) != 0) {
+        // perror : Affiche l'erreur système exacte si ça échoue
         perror("Erreur création thread producteur");
         exit(1);
     }

@@ -35,7 +35,11 @@ typedef struct {
     sem_t s2; 
 } info_partagee;
 
-info_partagee donnee_partagee; 
+// [difference avec fork] Mémoire Partagée Automatique
+// Contrairement au Fork où il faut faire un mmap pour partager de la mémoire,
+// ici les Threads vivent dans le même processus. Ils voient tous les deux cette variable globale.
+// C'est plus simple, mais si un thread corrompt la mémoire, tout plante.
+info_partagee donnee_partagee;
 
 // Fonction de gestion du signal (Bonus exploratoire)
 void interception_signal(int sig) {
@@ -210,20 +214,27 @@ int main() {
     mp->in = 0;
     mp->out = 0;
 
-    // On initialise le sémaphore s1 à N (nombre de places vides initiales).
-    // Le '0' indique que le sémaphore est partagé entre threads d'un même processus (et non entre processus distincts).
+    // [difference avec le fork] Initialisation Sémaphore (Le paramètre '0')
+    // Dans le fork, on mettait '1' (partagé entre processus).
+    // Ici on met '0' pour dire "partagé entre threads du même processus".
     sem_init(&mp->s1, 0, N); 
-    // On initialise le sémaphore s2 à 0 (aucun message à consommer au départ).
-    sem_init(&mp->s2, 0, 0); 
+    sem_init(&mp->s2, 0, 0);
 
     pthread_t thread_prod, thread_cons;
 
-    // On demande au noyau de créer un nouveau thread.
-    // Le noyau alloue une nouvelle pile (stack), crée un contexte d'exécution et place le thread dans la file 'READY'.
-    // La fonction 'producteur' commencera à s'exécuter en parallèle du main.
-    if (pthread_create(&thread_prod, NULL, producteur, (void*)mp) != 0) exit(1);
-    // On crée le deuxième thread pour le consommateur de la même manière.
-    if (pthread_create(&thread_cons, NULL, consommateur, (void*)mp) != 0) exit(1);
+    // [difference avec le fork] 
+    // Au lieu de fork() qui clone tout le processus (lourd, "Photocopie"),
+    // pthread_create lance juste une fonction en parallèle dans le même espace mémoire.
+    if (pthread_create(&thread_prod, NULL, producteur, (void*)mp) != 0) {
+        // perror : Affiche l'erreur système exacte si ça échoue
+        perror("Erreur création thread producteur");
+        exit(1);
+    }
+
+    if (pthread_create(&thread_cons, NULL, consommateur, (void*)mp) != 0) {
+        perror("Erreur création thread consommateur");
+        exit(1);
+    }
 
     // Le main attend ici. Si on fais CTRL+C pendant l'exécution :
     // - Soit le main l'intercepte (souvent le cas lors du join)
