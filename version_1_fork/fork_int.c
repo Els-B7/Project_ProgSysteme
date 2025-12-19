@@ -72,11 +72,15 @@ int main(){
         
         // SETUP COMMUNIQUANT: prépare le tube FIFO et le buffer pour recevoir des messages externes
         // Le producteur crée le tube nommé (Slide 74)
-        mkfifo("/tmp/pipe_prod", 0666); 
+        mkfifo("/tmp/pipe_prod", 0666); //mkfifo crée un fichier spécial sur le disque dur, c'est pas un fichier texte c'est un tube
+        //0666 permet à tout le monde de lire et écrire dans le FIFO
         
         // Ouverture en lecture NON BLOQUANTE (TP 2.2)
         // Cela permet de ne pas bloquer le producteur si le communicant ne parle pas.
-        int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); 
+        int fd_comm = open("/tmp/pipe_prod", O_RDONLY | O_NONBLOCK); //On ouvre le dit fichier crée par mkfifo
+        //O_RDONLY signifie qu'on ouvre ce tube uniquement pour lire ce qu'il y a dedans
+        //O_NONBLOCK pour spécifier que l'ouverture est instantanée, si le tube est vide le programme ne s'arrete pas il continue
+        //Sans ça le programme s'arreterait à  open tant que le tube n'est pas ouvert
         char buffer_comm[128];
 
         while(1){ // Boucle infinie : le fils produit tant qu'on ne lui dit pas stop
@@ -88,13 +92,13 @@ int main(){
             // Le programme tente de lire. Renvoie -1 immédiatement si vide (grâce à O_NONBLOCK)
             int lu = read(fd_comm, buffer_comm, 128);
             
-            if (lu > 0) {
+            if (lu > 0) { // Il y a un message.
                 buffer_comm[lu] = '\0'; // On termine la chaîne proprement
                 
                 // Gestion de l'arrêt
-                if (strcmp(buffer_comm, "stop") == 0) {
+                if (strcmp(buffer_comm, "stop") == 0) { //compare buffer_comm et "stop", renvoie 0 si elles sont identiques
                     printf("[Producteur] Ordre STOP reçu. Arrêt immédiat.\n");
-                    exit(0); 
+                    exit(0); //le fils quitte
                 } else {
                     // Conversion de la chaîne reçue en entier pour l'injecter
                     int val = atoi(buffer_comm);
